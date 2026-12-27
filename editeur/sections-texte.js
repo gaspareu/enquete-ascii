@@ -1,3 +1,4 @@
+import { choixFaits, nomGeste } from "./conditions.js";
 import { rendreHooks } from "./sections-agents.js";
 import { bouton, champ, element, groupe, titre, zoneAide } from "./ui.js";
 
@@ -17,7 +18,7 @@ export function rendreDialogue(enquete) {
     carte.append(groupe(
       champ("Identifiant", ["connaissances", index, "id"], item.id),
       champ("Texte privé donné au personnage", ["connaissances", index, "texte"], item.texte, { multiligne: true, long: true }),
-      champ("Faits requis ET, un par ligne", ["connaissances", index, "requiert"], item.requiert ?? [], { liste: true }),
+      choixFaits(enquete, "Révéler après toutes les découvertes cochées", ["connaissances", index, "requiert"], item.requiert),
       champ("Événement signé si le personnage exprime ce fait", ["connaissances", index, "evenementQuandExprime"],
         item.evenementQuandExprime ?? "", { aide: "Facultatif. Utilisable ensuite dans un verrou d’action." }),
     ), bouton("Supprimer cette connaissance", "supprimer-connaissance", { index }));
@@ -28,9 +29,8 @@ export function rendreDialogue(enquete) {
     const carte = cartePliante(piste.question || `Piste ${index + 1}`);
     carte.append(groupe(
       champ("Question proposée", ["pistesInterrogatoire", index, "question"], piste.question, { multiligne: true }),
-      champ("Faits requis ET, un par ligne", ["pistesInterrogatoire", index, "requiert"], piste.requiert ?? [], { liste: true }),
-      champ("Masquer si l’un de ces faits est visible, un par ligne", ["pistesInterrogatoire", index, "retireSi"],
-        piste.retireSi ?? [], { liste: true }),
+      choixFaits(enquete, "Proposer après toutes les découvertes cochées", ["pistesInterrogatoire", index, "requiert"], piste.requiert),
+      choixFaits(enquete, "Masquer dès l’une de ces découvertes", ["pistesInterrogatoire", index, "retireSi"], piste.retireSi),
     ), bouton("Supprimer cette piste", "supprimer-piste", { index }));
     principal.append(carte);
   });
@@ -42,7 +42,8 @@ export function rendreDialogue(enquete) {
   for (const flag of flags) {
     const label = element("label"); const input = element("input");
     input.type = "checkbox"; input.dataset.action = "contexte-flag"; input.dataset.flag = flag;
-    label.append(input, document.createTextNode(flag)); cochees.append(label);
+    const noms = Object.keys(enquete.declencheurs).filter(cle => enquete.declencheurs[cle] === flag).map(cle => nomGeste(enquete, cle));
+    label.append(input, document.createTextNode(noms.join(" ou "))); cochees.append(label);
   }
   apercu.append(cochees);
   const sortie = element("div"); sortie.id = "contexte-apercu";
@@ -55,7 +56,7 @@ export function rendreDebrief(enquete) {
   const maximum = enquete.debrief.questions.length * 5;
   principal.append(titre("Débrief"), zoneAide("Le juge reçoit les questions, les critères 1/3/5 et les réponses à la fin de la partie. Les preuves requises ci-dessous sont déclaratives dans cette version."));
   principal.append(champ("Le personnage est le coupable", ["solution", "coupable"], enquete.solution.coupable, { booleen: true }));
-  principal.append(champ("Preuves clés, un fait par ligne", ["solution", "preuvesRequises"], enquete.solution.preuvesRequises, { liste: true }));
+  principal.append(choixFaits(enquete, "Preuves clés", ["solution", "preuvesRequises"], enquete.solution.preuvesRequises));
   principal.append(element("hr", "", "separateur"), titre("Questions", 3), bouton("+ Ajouter une question", "ajouter-question"));
   enquete.debrief.questions.forEach((question, index) => {
     const carte = cartePliante(question.question || `Question ${index + 1}`);
@@ -103,6 +104,13 @@ export function rendreTester(enquete, resultats, sale, revision) {
   activer.disabled = sale || !revision || !resultats || resultats.erreurs?.length > 0;
   actions.append(verifier, apercu, activer);
   principal.append(actions);
+  if (!sale && enquete.statut === "prete") {
+    const lien = element("a", "Ouvrir la partie sur cet ordinateur");
+    lien.href = "/jouer/" + encodeURIComponent(enquete.id);
+    lien.target = "_blank";
+    lien.rel = "noopener";
+    principal.append(lien, zoneAide("Copiez ce lien pour jouer sur le même ordinateur tant que le serveur fonctionne."));
+  }
   if (sale) principal.append(element("p", "Des modifications doivent être enregistrées avant le test.", "meta"));
   if (!resultats) {
     principal.append(element("p", "Aucune vérification lancée pour cette révision.", "vide"));

@@ -103,3 +103,12 @@ describe("API locale de l'éditeur", () => {
     expect(reponse.body.erreur).toMatch(/ANTHROPIC_API_KEY/);
   });
 });
+
+test("transmet la révision du brouillon pour la sauvegarde et l’activation", async () => {
+  const { app, depot } = construireApp();
+  const entetes = { "X-Editor-Token": JETON, "X-Editor-Revision": "r123" };
+  await request(app).put("/api/editeur/enquetes/nouvelle").set(entetes).send({titre:"Mon titre"}).expect(200);
+  expect(depot.enregistrer).toHaveBeenCalledWith("nouvelle", { titre:"Mon titre" }, "r123");
+  await request(app).post("/api/editeur/enquetes/nouvelle/activation").set(entetes).send({}).expect(200);
+  expect(depot.activer).toHaveBeenCalledWith("nouvelle", "r123");
+});

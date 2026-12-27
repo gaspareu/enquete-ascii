@@ -263,10 +263,31 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     }
   }
 
-  async function enregistrer(id, enquete) {
+  // Dans ce dépôt local mono-processus, la comparaison et l’écriture
+  // atomique doivent rester ensemble même avec deux onglets.
+  const ecritures = new Map();
+  function serialiser(operation) {
+    return async (id, ...args) => {
+      const precedente = ecritures.get(id) ?? Promise.resolve();
+      const courante = precedente.catch(() => {}).then(() => operation(id, ...args));
+      ecritures.set(id, courante);
+      try { return await courante; }
+      finally { if (ecritures.get(id) === courante) ecritures.delete(id); }
+    };
+  }
+
+  async function lireRevision(id, attendue) {
+    const actuelle = await lireFichier(id);
+    if (attendue !== undefined && revision(actuelle) !== attendue) {
+      throw erreur(409, "Une autre version existe. Copiez vos modifications avant de rouvrir l’enquête.");
+    }
+    return actuelle;
+  }
+
+  async function enregistrer(id, enquete, attendue) {
     verifierId(id);
     if (id === "helene") throw erreur(403, "Hélène est en lecture seule.");
-    await lireFichier(id);
+    await lireRevision(id, attendue);
     if (!enquete || typeof enquete !== "object" || Array.isArray(enquete) || enquete.id !== id || enquete.schemaVersion !== VERSION_SCHEMA) {
       throw erreur(400, "Métadonnées d'enquête invalides.");
     }
@@ -279,10 +300,10 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     return { enquete: brouillon, revision: revision(brouillon) };
   }
 
-  async function activer(id) {
+  async function activer(id, attendue) {
     verifierId(id);
     if (id === "helene") throw erreur(403, "Hélène est en lecture seule.");
-    const enquete = await lireFichier(id);
+    const enquete = await lireRevision(id, attendue);
     const { erreurs } = await diagnostiquer(enquete);
     if (erreurs.length) throw erreur(422, "L'enquête comporte des erreurs.", erreurs);
     const prete = { ...enquete, statut: "prete" };
@@ -312,5 +333,5 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     return `/images/enquetes/${id}/${nom}`;
   }
 
-  return { lister, lire, creer, enregistrer, activer, ajouterImage, verifier };
+  return { lister, lire, creer, enregistrer: serialiser(enregistrer), activer: serialiser(activer), ajouterImage, verifier };
 }

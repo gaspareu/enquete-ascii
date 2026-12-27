@@ -1,3 +1,4 @@
+import { identifiantLibre } from "./conditions.js";
 import { mettreAJour } from "./state.js";
 import { modifierAgents } from "./actions-agents.js";
 import { allerDiagnostic } from "./diagnostic.js";
@@ -16,7 +17,7 @@ export function creerActionsAtelier({ application, etat, LECTURE_SEULE, actionAs
       if (action === "dupliquer") return creer(cible.dataset.id);
       if (action === "tableau") {
         if (etat.sale && !window.confirm("Quitter sans enregistrer les modifications ?")) return;
-        etat.enquete = null; await chargerCatalogue(); return;
+        etat.session++; etat.enquete = null; etat.sale = false; await chargerCatalogue(); return;
       }
       if (action === "enregistrer") return enregistrer();
       if (action === "valider") return valider();
@@ -44,12 +45,12 @@ export function creerActionsAtelier({ application, etat, LECTURE_SEULE, actionAs
       const agents = etat.enquete && modifierAgents(etat.enquete, action, cible.dataset, document.getElementById("nouveau-fait")?.value.trim());
       if (agents) return modifier(agents, true);
       if (action === "ajouter-objet") {
-        const id = document.getElementById("nouvel-objet")?.value.trim();
-        if (!/^[a-z][a-z0-9_-]{0,63}$/.test(id)) throw new Error("Donnez un identifiant d’objet valide.");
-        if (Object.hasOwn(etat.enquete.objets ?? {}, id)) throw new Error("Cet objet existe déjà.");
+        const nom = document.getElementById("nouvel-objet")?.value.trim();
+        if (!nom) throw new Error("Donnez un nom à l’objet.");
+        const id = identifiantLibre(nom, Object.keys(etat.enquete.objets ?? {}));
         etat.objet = id;
         return modifier(mettreAJour(etat.enquete, ["objets", id], {
-          nom: "", aliases: [], apercu: "", description: "",
+          nom, aliases: [], apercu: "", description: "",
           observations: { detail_1: "", detail_2: "" }, limites: {}, ramassable: false,
         }), true);
       }
@@ -58,7 +59,10 @@ export function creerActionsAtelier({ application, etat, LECTURE_SEULE, actionAs
       if (action === "supprimer-declencheur") return supprimerCle("declencheurs", cible.dataset.cle, "preconditions");
       if (action === "ajouter-verrou") return ajouterGeste("verrou");
       if (action === "supprimer-verrou") return supprimerCle("conditionsActions", cible.dataset.cle);
-      if (action === "ajouter-connaissance") return mutationListe(["connaissances"], "ajouter", { id: "", texte: "", requiert: [] });
+      if (action === "ajouter-connaissance") {
+        const id = identifiantLibre("revelation", (etat.enquete.connaissances ?? []).map(item => item.id));
+        return mutationListe(["connaissances"], "ajouter", { id, texte: "", requiert: [] });
+      }
       if (action === "supprimer-connaissance") return mutationListe(["connaissances"], "supprimer", cible.dataset.index);
       if (action === "ajouter-piste") return mutationListe(["pistesInterrogatoire"], "ajouter", { question: "", requiert: [], retireSi: [] });
       if (action === "supprimer-piste") return mutationListe(["pistesInterrogatoire"], "supprimer", cible.dataset.index);

@@ -112,3 +112,15 @@ describe("dépôt local d'enquêtes", () => {
     await expect(depot.activer("sans-image")).rejects.toMatchObject({ status: 422 });
   });
 });
+
+test("une seule écriture concurrente par révision, activation comprise", async () => {
+  const { depot } = await depotTemporaire();
+  const { enquete, revision } = await depot.creer({ id: "conflit", modele: "initiation" });
+  const resultats = await Promise.allSettled(["A", "B"].map(titre =>
+    depot.enregistrer("conflit", { ...enquete, titre }, revision)));
+  expect(resultats.map(r => r.status)).toEqual(["fulfilled", "rejected"]);
+  expect(resultats[1].reason.status).toBe(409);
+  await expect(depot.activer("conflit", revision)).rejects.toMatchObject({ status: 409 });
+  const active = await depot.activer("conflit", resultats[0].value.revision);
+  expect(active.enquete.titre).toBe("A");
+});
