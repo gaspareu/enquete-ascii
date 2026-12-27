@@ -2,7 +2,7 @@
 
 import { structurerDebrief } from "./render.js";
 
-export function creerDebrief({ obtenirVue, conteneur, modale, creerBouton, fermerModale, apiBase = "/api" }) {
+export function creerDebrief({ obtenirVue, conteneur, modale, creerBouton, recommencer = () => location.reload(), fermerModale, apiBase = "/api" }) {
   function afficherResultat(resultat) {
     const debrief = structurerDebrief(resultat);
     conteneur.replaceChildren();
@@ -38,7 +38,7 @@ export function creerDebrief({ obtenirVue, conteneur, modale, creerBouton, ferme
     }
     const actions = document.createElement("div");
     actions.className = "boutons";
-    actions.appendChild(creerBouton("Rejouer", () => location.reload()));
+    actions.appendChild(creerBouton("Rejouer", recommencer));
     conteneur.append(titre, resume, hypotheses, actions);
   }
 

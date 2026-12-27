@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { nombreExamens } from "./point-reprise.js";
 // Routes HTTP : le scénario complet, les reçus et l'autorisation restent côté
 // serveur. Le navigateur ne reçoit qu'une vue d'ambiance et des résultats publics.
 
@@ -111,7 +113,8 @@ export function creerRouteur({
 
   routeur.use(creerRouteurTour({ scenario, secret, scenarioId, revision, client, model, modelExploration, agentSceneFn, repondreFluxFn }));
 
-  routeur.get("/scenario", (_req, res) => res.json(vuePublique(scenario)));
+  const revisionPublique = revision ?? createHash("sha256").update(JSON.stringify(scenario)).digest("base64url");
+  routeur.get("/scenario", (_req, res) => res.json({ ...vuePublique(scenario), revision: revisionPublique }));
 
   routeur.post("/interpreter", async (req, res) => {
     const demande = valideRequeteInterprete(req.body, scenario);
@@ -161,8 +164,7 @@ export function creerRouteur({
     if (demande.valeur.intention.action === "examiner") {
       const cible = demande.valeur.intention.cible;
       const objet = scenario.objets[cible];
-      const examenNumero = verification.evenements.filter((evenement) =>
-        evenement.type === "examiner" && evenement.cible === cible).length + 1;
+      const examenNumero = nombreExamens(verification.evenements, cible) + 1;
       narration = composerObservationFn({
         texteVisible: resultat.narration,
         observations: objet.observations ?? {},
