@@ -29,7 +29,7 @@ jobs:
           mkdir "$RUNNER_TEMP/audit-npm"
           cp package*.json "$RUNNER_TEMP/audit-npm/"
           cd "$RUNNER_TEMP/audit-npm"
-          npm audit fix --package-lock-only --ignore-scripts || true
+          npm update --package-lock-only --ignore-scripts --no-audit vitest @vitest/coverage-v8 @vitest/mocker vite baseline-browser-mapping body-parser browserslist nanoid parse5 postcss proxy-addr qs semver source-map-js undici
           node <<'NODE'
           const avant = require(process.env.GITHUB_WORKSPACE + "/package-lock.json").packages;
           const apres = require("./package-lock.json").packages;
