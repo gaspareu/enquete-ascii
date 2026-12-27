@@ -1,12 +1,12 @@
 // Reçus HMAC chaînés : le navigateur les conserve sans pouvoir ajouter, modifier
-// ou réordonner un événement de progression. La clé vit uniquement en mémoire du
-// processus, ce qui convient à une partie non persistée.
+// ou réordonner un événement de progression. La clé est privée et persistante.
 
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
 export const VERSION_RECU = 1;
 export const MAX_RECUS = 100;
 export const MAX_TAILLE_RECU = 4096;
+export const MAX_TAILLE_POINT = 72_000;
 
 function encoder(valeur) {
   return Buffer.from(JSON.stringify(valeur)).toString("base64url");
@@ -68,7 +68,7 @@ export function creerRecu(
 }
 
 function lireRecu(secret, recu, personnageId) {
-  if (typeof recu !== "string" || recu.length === 0 || recu.length > MAX_TAILLE_RECU) return null;
+  if (typeof recu !== "string" || recu.length === 0 || recu.length > MAX_TAILLE_POINT) return null;
   const segments = recu.split(".");
   if (segments.length !== 2 || !signatureValide(secret, segments[0], segments[1])) return null;
   try {
@@ -104,7 +104,9 @@ export function verifierRecus(secret, recus, { scenarioId, revision, personnageI
     const recu = recus[index];
     if (vus.has(recu)) return { ok: false };
     vus.add(recu);
-    const contenu = lireRecu(secret, recu, personnageId);
+    const point = typeof recu === "string" && recu.startsWith("p.");
+    if (point && recu.length > MAX_TAILLE_POINT) return { ok: false };
+    const contenu = lireRecu(secret, point ? recu.slice(2) : recu, personnageId);
     if (
       !contenu ||
       contenu.sequence !== index + 1 ||
@@ -115,7 +117,17 @@ export function verifierRecus(secret, recus, { scenarioId, revision, personnageI
     ) return { ok: false };
     partie = contenu.partie;
     precedent = empreinteRecu(recu);
-    evenements.push(contenu.evenement);
+    const action = contenu.evenement;
+    if (point !== (action.type === "point")) return { ok: false };
+    if (point) {
+      if (index !== 0 || !Array.isArray(action.gestes) || !action.gestes.length || action.gestes.length > 512 ||
+          !action.gestes.every(e => estEvenement(e, personnageId) && e.type !== "point" &&
+            (e.repetitions === undefined || (Number.isSafeInteger(e.repetitions) && e.repetitions > 0)))) return { ok: false };
+      evenements.push(...action.gestes);
+    } else {
+      if (recu.length > MAX_TAILLE_RECU) return { ok: false };
+      evenements.push(action);
+    }
   }
 
   return { ok: true, partie, precedent, recus: [...recus], evenements, scenarioId, revision, personnageId };
@@ -125,7 +137,7 @@ export function emettreRecu(secret, verification, evenement) {
   if (!verification?.ok || !estEvenement(evenement, verification.personnageId)) throw new TypeError("Événement invalide.");
   return creerRecu(secret, {
     partie: verification.partie ?? randomUUID(),
-    sequence: verification.evenements.length + 1,
+    sequence: verification.recus.length + 1,
     precedent: verification.precedent,
     evenement,
     scenarioId: verification.scenarioId,

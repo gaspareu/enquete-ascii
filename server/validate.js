@@ -1,7 +1,7 @@
 // Validation au boundary HTTP : le client fournit un contexte et des reçus, jamais
 // un flag ni un journal d'actions en clair.
 
-import { MAX_RECUS, MAX_TAILLE_RECU } from "./progression.js";
+import { MAX_RECUS, MAX_TAILLE_RECU, MAX_TAILLE_POINT } from "./progression.js";
 
 const MAX_MESSAGE = 500;
 const MAX_REPONSE = 1000;
@@ -49,7 +49,7 @@ export function valideRecus(brut) {
   if (!Array.isArray(recus) || recus.length > MAX_RECUS) {
     return { ok: false, erreur: "Reçus invalides." };
   }
-  if (recus.some((recu) => typeof recu !== "string" || recu.length === 0 || recu.length > MAX_TAILLE_RECU)) {
+  if (recus.some((recu, i) => typeof recu !== "string" || recu.length === 0 || recu.length > (i === 0 && recu.startsWith("p.") ? MAX_TAILLE_POINT : MAX_TAILLE_RECU))) {
     return { ok: false, erreur: "Reçus invalides." };
   }
   return { ok: true, valeur: [...recus] };

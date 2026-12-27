@@ -45,3 +45,24 @@ test("une conclusion non définie reste incertaine pour n'importe quel objet", (
   expect(resultat).toContain("Cette observation n’apporte pas de précision certaine sur ce point.");
   expect(resultat).not.toContain("Laurent");
 });
+
+describe("questions ciblées", () => {
+  const base = { texteVisible: "Une plante.", observations, limites };
+  test.each(["La TERRE ?", "Est-elle seche ?", "Les surfaces sont-elles humides ?"])(
+    "sélectionne le détail demandé dès le premier examen : %s", (question) => {
+      expect(composerObservation({ ...base, question })).toBe("Une plante.\n" + observations.terre);
+    },
+  );
+  test("une datation sans détail correspondant omet les éléments décoratifs", () => {
+    const texte = composerObservation({ ...base, angle: "date", question: "Depuis quand ?" });
+    expect(texte).toBe("Une plante.\n" + limites.date);
+  });
+  test("une question de cause conserve la trace visée et reste prudente", () => {
+    const texte = composerObservation({ ...base, angle: "cause", question: "Pourquoi cette terre sèche ?" });
+    expect(texte).toContain(observations.terre);
+    expect(texte).toContain("précision certaine");
+  });
+  test("une demande ouverte varie toujours les détails", () => {
+    expect(composerObservation({ ...base, question: "Je regarde à nouveau.", examenNumero: 2 })).toContain(observations.terre);
+  });
+});
