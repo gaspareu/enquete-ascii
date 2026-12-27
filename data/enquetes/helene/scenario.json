@@ -158,6 +158,10 @@
       "nom": "Distinction d'architecture",
       "description": "Le prix décerné à Hélène le mois dernier, encadré. Dans la marge de l'article de presse épinglé à côté, une main rageuse a souligné « ENCORE elle ».",
       "ramassable": false,
+      "limites": {
+        "identite": "Le trait sous les mots ne suffit pas à reconnaître la main qui les a soulignés.",
+        "date": "Le prix remonte au mois dernier. Rien ne date le trait dans la marge."
+      },
       "observations": {
         "cadre": "Une fine poussière s'est logée dans les angles du cadre.",
         "verre": "Le verre porte une petite rayure visible dans la lumière de l'atelier."
@@ -168,6 +172,10 @@
       "apercu": "Un agenda de bureau. Reviennent des rendez-vous notés en abrégé : « 19h — M. », « confirmer M. », « régler le solde ». Discret, presque clandestin.",
       "description": "Recoupés avec les messages du téléphone, les rendez-vous se déchiffrent : « M. » est Maurel, le traiteur ; « le solde », la facture d'un buffet. Les rencontres clandestines étaient les préparatifs d'une fête, pas les rendez-vous d'un amant.",
       "ramassable": false,
+      "limites": {
+        "date": "Vous déchiffrez une heure, 19 h. Ces notes ne permettent pas de fixer le jour du rendez-vous.",
+        "identite": "L’initiale « M. » ne suffit pas à elle seule pour identifier le contact."
+      },
       "observations": {
         "couverture": "La couverture souple a blanchi le long de la tranche.",
         "elastique": "L'élastique qui le ferme a perdu un peu de sa tension."
@@ -177,6 +185,10 @@
       "nom": "Plateau à tisane",
       "description": "Le plateau du soir : la théière encore à demi pleine et, près d'elle, DEUX tasses utilisées. Hélène n'a pas pris sa tisane seule ce soir-là.",
       "ramassable": false,
+      "limites": {
+        "identite": "Les deux tasses ne portent aucun signe qui désigne la personne qui accompagnait Hélène.",
+        "cause": "À l’œil nu, impossible de déterminer la composition exacte de la tisane."
+      },
       "observations": {
         "ceramique": "Une minuscule ébréchure marque le bord de la théière.",
         "anse": "L'anse est lisse à force d'être saisie au même endroit."
@@ -187,6 +199,11 @@
       "apercu": "Une plaquette de somnifères, entièrement vide, jetée à la corbeille. De quoi faire une surdose… la version de Laurent se tient.",
       "description": "En retournant la plaquette, un ticket de pharmacie y est agrafé : trois boîtes de ce somnifère, achetées il y a une semaine — au nom de Laurent Vasseur.",
       "ramassable": true,
+      "limites": {
+        "date": "Vous ne pouvez pas dater le moment où les comprimés ont été retirés.",
+        "identite": "Rien sur les alvéoles vides ne permet de savoir qui a retiré les comprimés.",
+        "cause": "La plaquette vide ne prouve pas que quelqu’un a avalé les comprimés."
+      },
       "observations": {
         "plastique": "Le plastique transparent est froissé sur un côté.",
         "aluminium": "La feuille d'aluminium crépite doucement quand on la retourne."
@@ -197,6 +214,10 @@
       "apercu": "Quelques lignes d'une écriture nerveuse : « je n'en peux plus de me cacher… pardonne-moi ». On dirait un mot d'adieu.",
       "description": "Couvert de ratures, ce n'est pas un adieu mais le brouillon d'un discours : « …pardonne-moi mes cachotteries de ces dernières semaines. Ce soir, tous ceux qui t'aiment sont réunis pour toi. » Le mot de la fête surprise.",
       "ramassable": true,
+      "limites": {
+        "date": "Ni les plis du papier ni l’encre ne permettent de dater la rédaction.",
+        "identite": "Cette écriture ne suffit pas à elle seule à identifier la personne qui tenait le stylo."
+      },
       "observations": {
         "papier": "Le papier a été plié deux fois puis déplié à plat.",
         "encre": "Une petite tache d'encre épaissit la fin d'un trait."
@@ -215,6 +236,10 @@
       "nom": "Téléphone d'Hélène",
       "description": "Un fil de messages avec « Maurel Traiteur » et avec sa sœur, à propos d'une organisation tenue secrète. L'historique montre aussi que quelqu'un a récemment fouillé l'appareil : saisies répétées du code, consultations nocturnes.",
       "ramassable": false,
+      "limites": {
+        "identite": "Ni les traces de doigts ni les tentatives de déverrouillage ne permettent d’identifier la personne qui a manipulé le téléphone.",
+        "date": "Les consultations ont eu lieu de nuit. Vous ne pouvez pas en préciser l’heure."
+      },
       "observations": {
         "ecran": "Des traces de doigts s'effacent en biais sur l'écran.",
         "coque": "La coque est polie aux endroits où la main la tient."

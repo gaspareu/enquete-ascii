@@ -65,7 +65,7 @@ export async function orchestrerTour({ scenario, secret, identite, client, model
     etatTour.verification = verifierRecus(secret, [...avant.recus, ...resultat.recus], identite);
     if (!etatTour.verification.ok) throw new Error("Progression invalide.");
     const objet = scenario.objets[intention.cible];
-    const texte = intention.action === "examiner" ? composerObservation({ texteVisible: resultat.narration,
+    const texte = intention.action === "examiner" ? composerObservation({ question: demande.message, texteVisible: resultat.narration,
       observations: objet.observations, limites: objet.limites, angle: decision.angle,
       examenNumero: avant.evenements.filter((e) => e.type === "examiner" && e.cible === intention.cible).length + 1 }) : resultat.narration;
     memoriser("exploration", [{ role: "systeme", texte }]);
