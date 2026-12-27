@@ -2,6 +2,7 @@ import { nombreExamens } from "./point-reprise.js";
 // Un tour complet est arbitré ici ; les agents ne signent aucune action.
 import { scenePourContexte } from "./scenes.js";
 import { projectionScene, projectionPersonnage } from "./projection-scene.js";
+import { consigneAttitude } from "./psychologie.js";
 import { historiqueLocal, ajouterTourMemoire } from "./memoire-scene.js";
 import { deriverEtat, deriverFlagsVisibles } from "./etat.js";
 import { evaluerCapacite } from "./capacites.js";
@@ -82,9 +83,11 @@ export async function orchestrerTour({ scenario, secret, identite, client, model
   const projection = projectionPersonnage(scenario, avant.evenements);
   const acquis = deriverEtat(scenario, avant.evenements).actionsEffectuees;
   const evenementsAutorises = projection.evenementsAutorises.filter((e) => !acquis.includes(e));
+  const historique = historiqueLocal(etatTour.memoire, scene.id, "personnage");
+  const attitude = consigneAttitude(historique, demande.message, avant.evenements);
   let parole = "";
   const sortie = await repondreFluxFn(client, { ...projection,
-    historique: historiqueLocal(etatTour.memoire, scene.id, "personnage"), message: demande.message,
+    system: [projection.system, attitude].join("\n\n"), historique, message: demande.message,
     model, evenementsAutorises, personnageNom: scene.nom }, (evenement) => {
     if (!["delta", "didascalie"].includes(evenement?.type) || typeof evenement.texte !== "string") return;
     if (evenement.type === "delta") parole += evenement.texte;
