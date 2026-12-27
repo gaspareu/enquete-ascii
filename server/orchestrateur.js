@@ -1,3 +1,4 @@
+import { nombreExamens } from "./point-reprise.js";
 // Un tour complet est arbitré ici ; les agents ne signent aucune action.
 import { scenePourContexte } from "./scenes.js";
 import { projectionScene, projectionPersonnage } from "./projection-scene.js";
@@ -67,11 +68,12 @@ export async function orchestrerTour({ scenario, secret, identite, client, model
     const objet = scenario.objets[intention.cible];
     const texte = intention.action === "examiner" ? composerObservation({ texteVisible: resultat.narration,
       observations: objet.observations, limites: objet.limites, angle: decision.angle,
-      examenNumero: avant.evenements.filter((e) => e.type === "examiner" && e.cible === intention.cible).length + 1 }) : resultat.narration;
+      examenNumero: nombreExamens(avant.evenements, intention.cible) + 1 }) : resultat.narration;
     memoriser("exploration", [{ role: "systeme", texte }]);
+    emit("observation", { texte });
     emit("progression", { recus: resultat.recus, etatPublic: resultat.etatPublic,
       pistes: pistesPourFlags(scenario, deriverFlagsVisibles(scenario, etatTour.verification.evenements)) });
-    emit("observation", { texte }); return;
+    return;
   }
   if (decision.type !== "dialoguer") throw new Error("Décision inconnue.");
   const avant = etatTour.verification;

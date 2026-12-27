@@ -8,6 +8,7 @@ import {
   remplacerEtatPublic,
 } from "./state.js";
 import { decouperReplique } from "./render.js";
+import { creerReprise } from "./reprise.js";
 import { lireEvenementsFlux } from "./flux-chat.js";
 import { creerTour, creerRenduDialogue } from "./journal-dom.js";
 import { creerParcoursHistorique } from "./chat-historique.js";
@@ -17,11 +18,7 @@ import { creerDebrief } from "./debrief.js";
 import { creerSuiviJournal } from "./journal-scroll.js";
 import { brancherSaisieChat } from "./saisie-chat.js";
 import { brancherControlesVoix } from "./controles-voix.js";
-import {
-  EMOTION_PAR_DEFAUT,
-  emotionDepuisReplique,
-  imagePourEmotion,
-} from "./emotion.js";
+import { EMOTION_PAR_DEFAUT, emotionDepuisReplique, imagePourEmotion } from "./emotion.js";
 
 const $ = (id) => document.getElementById(id);
 const idEnquete = window.location.pathname.match(/^\/jouer\/([a-z0-9_-]+)\/?$/i)?.[1];
@@ -63,6 +60,7 @@ let attente = null;
 let flux = null;
 const didascalies = new WeakMap();
 const reperesTours = new WeakMap();
+const reprise = creerReprise({ apiBase, didascalies, reperesTours, signaler: texte => narration(texte, "Information") });
 
 const rendreDialogueDOM = creerRenduDialogue({ elDialogue, suiviJournal, obtenirEtat: () => etat,
   obtenirVue: () => vue, didascalies, reperesTours });
@@ -229,8 +227,10 @@ async function consommerFlux(rep) {
     if (event === "contexte") {
       appliquerContexte(contenu.contexte);
       if (contenu.role === "personnage") etat = recanaliserDernierJoueur(etat, etat.personnageId);
-    } else if (event === "memoire") memoireConversation = contenu.token;
-    else if (["observation", "precision"].includes(event)) {
+    } else if (event === "memoire") {
+      memoireConversation = contenu.token;
+      reprise.enregistrer(etat, memoireConversation, flux);
+    } else if (["observation", "precision"].includes(event)) {
       arreterAttente(); narration(contenu.texte, event === "precision" ? "Précision" : "Observation");
     } else if (event === "didascalie" || event === "delta") {
       if (!flux) commencerFlux();
@@ -239,9 +239,10 @@ async function consommerFlux(rep) {
       rendreFlux();
     } else if (event === "progression") {
       if (typeof contenu.memoireConversation === "string") memoireConversation = contenu.memoireConversation;
-      etat = ajouterRecus(etat, contenu.recus);
+      etat = ajouterRecus(contenu.remplacerRecus ? { ...etat, recus: [] } : etat, contenu.recus);
       if (contenu.etatPublic) { etat = remplacerEtatPublic(etat, contenu.etatPublic); rendreSac(); }
-      rendrePistes(contenu.pistes);
+      if (contenu.pistes) rendrePistes(contenu.pistes);
+      if (contenu.memoireConversation) reprise.enregistrer(etat, memoireConversation, flux);
     } else if (event === "erreur") {
       arreterAttente(); finaliserReplique(flux?.texte ?? "", flux?.didascalie ?? "");
       narration(vue.orchestration === "scenes" || contenu.reseau ? contenu.erreur ?? "(communication interrompue)" : "(communication interrompue)", "Information");
@@ -313,10 +314,6 @@ async function naviguerScene(contexte) {
   finally { entreeEnCours = false; reglerSaisieOccupee(false); }
 }
 
-async function traiterEntreeChat(message) {
-  return interpreterEntree(message);
-}
-
 function reglerSaisieOccupee(occupee) {
   elInput.disabled = occupee;
   elEnvoyer.disabled = occupee;
@@ -332,7 +329,7 @@ elForm.addEventListener("submit", async (event) => {
   entreeEnCours = true;
   reglerSaisieOccupee(true);
   try {
-    await traiterEntreeChat(message);
+    await interpreterEntree(message);
   } finally {
     entreeEnCours = false;
     reglerSaisieOccupee(false);
@@ -345,7 +342,7 @@ const ouvrirDebrief = creerDebrief({
   obtenirVue: () => vue,
   conteneur: elModaleContenu,
   modale: elModale,
-  creerBouton: bouton,
+  creerBouton: bouton, recommencer: reprise.recommencer,
   ouvrirModale,
   fermerModale,
 });
@@ -374,7 +371,13 @@ async function init() {
   etat = etatInitial(vue.personnage.id ?? "laurent");
   etat = ajouterDialogue(etat, "systeme", vue.intro, "scene");
   reperesTours.set(etat.historique.at(-1), "Scène");
-  rendrePerso();
+  entreeEnCours = true; reglerSaisieOccupee(true);
+  const partie = await reprise.initialiser(vue, etat, { elAccuser, bouton, ouvrirModale, fermerModale });
+  if (partie?.indisponible) return;
+  if (partie) ({ etat, memoireConversation, pistes } = partie);
+  entreeEnCours = false;
+  reglerSaisieOccupee(false);
+  appliquerContexte(etat.contexte);
   rendreSac();
   rendreDialogueDOM();
 }
