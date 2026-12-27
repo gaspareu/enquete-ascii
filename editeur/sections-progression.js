@@ -1,3 +1,4 @@
+import { choixFaits, nomGeste } from "./conditions.js";
 import { construireGraphe } from "./graph.js";
 import { vueGraphe, vueListeGraphe } from "./graph-view.js";
 import { bouton, champ, element, groupe, titre, zoneAide } from "./ui.js";
@@ -33,7 +34,7 @@ function selecteurGestes(enquete, mode, id) {
 function carteDeclencheur(enquete, geste) {
   const flag = enquete.declencheurs[geste];
   const carte = element("section", "", "carte");
-  carte.append(titre(geste, 3));
+  carte.append(titre(nomGeste(enquete, geste), 3));
   const identifiant = champ("Fait produit", ["declencheurs", geste], flag, {
     aide: "Renommer un fait met à jour ses références dans les règles, pistes et preuves.",
   });
@@ -42,7 +43,7 @@ function carteDeclencheur(enquete, geste) {
   controle.dataset.action = "renommer-flag";
   controle.dataset.ancien = flag;
   carte.append(identifiant);
-  carte.append(champ("Préconditions ET, un fait par ligne", ["preconditions", geste], enquete.preconditions[geste] ?? [], { liste: true }));
+  carte.append(choixFaits(enquete, "Révéler après toutes les découvertes cochées", ["preconditions", geste], enquete.preconditions[geste]));
   carte.append(zoneAide("Les préconditions retardent le fait ; elles ne refusent pas l’action. Une révélation consultée trop tôt peut exiger un réexamen."));
   carte.append(bouton("Retirer le déclencheur", "supprimer-declencheur", { cle: geste }));
   return carte;
@@ -73,10 +74,10 @@ export function rendreProgression(enquete, mode = "graphe") {
   const ajout = element("section", "", "carte");
   ajout.append(titre("Nouveau déclencheur", 3), selecteurGestes(enquete, "declencheur", "nouveau-declencheur"));
   const fait = element("div", "", "champ");
-  const label = element("label", "Identifiant du fait"); label.htmlFor = "nouveau-flag";
-  const input = element("input"); input.id = "nouveau-flag"; input.placeholder = "ex. preuve_trouvee";
+  const label = element("label", "Identifiant facultatif"); label.htmlFor = "nouveau-flag";
+  const input = element("input"); input.id = "nouveau-flag"; input.placeholder = "Généré automatiquement";
   fait.append(label, input);
-  ajout.append(fait, bouton("+ Ajouter le déclencheur", "ajouter-declencheur"));
+  ajout.append(fait, bouton("+ Ajouter la découverte", "ajouter-declencheur"));
   principal.append(ajout);
   for (const geste of Object.keys(enquete.declencheurs)) principal.append(carteDeclencheur(enquete, geste));
   principal.append(element("hr", "", "separateur"), titre("Verrous d’action", 3));

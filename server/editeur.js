@@ -99,7 +99,7 @@ export function creerRouteurEditeur({ depot, client = null, model = MODELE_PAR_D
   }));
 
   routeur.put("/enquetes/:id", attraper(async (req, res) => {
-    res.json(await depot.enregistrer(req.params.id, req.body));
+    res.json(await depot.enregistrer(req.params.id, req.body, req.get("X-Editor-Revision")));
   }));
 
   routeur.post("/enquetes/:id/validation", attraper(async (req, res) => {
@@ -107,7 +107,7 @@ export function creerRouteurEditeur({ depot, client = null, model = MODELE_PAR_D
   }));
 
   routeur.post("/enquetes/:id/activation", attraper(async (req, res) => {
-    res.json(await depot.activer(req.params.id));
+    res.json(await depot.activer(req.params.id, req.get("X-Editor-Revision")));
   }));
 
   return routeur;

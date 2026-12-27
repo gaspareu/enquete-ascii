@@ -1,3 +1,5 @@
+import { creerSauvegarde } from "./sauvegarde.js";
+import { identifiantLibre } from "./conditions.js";
 import { creerActionsAtelier } from "./actions-atelier.js";
 import { rendreGuideAuteur } from "./guide-auteur.js";
 import { ajouterObjetsGeneres, completerPourAffichage, mettreAJour, proposerId, renommerFlag, renommerObjet, retirerObjet } from "./state.js";
@@ -37,6 +39,7 @@ function changerEnquete(enquete, revision = "", sale = false) {
   etat.enquete = enquete;
   etat.revision = revision;
   etat.sale = sale;
+  initialiser();
   etat.resultats = null;
   etat.onglet = "cadre";
   etat.direction = "N";
@@ -49,6 +52,7 @@ function modifier(enquete, rerendre = false) {
   if (etat.enquete?.id === LECTURE_SEULE) return;
   etat.enquete = enquete;
   etat.sale = true;
+  programmer();
   etat.resultats = null;
   if (rerendre) rendre();
   else mettreAJourStatut();
@@ -57,8 +61,13 @@ function modifier(enquete, rerendre = false) {
 function mettreAJourStatut() {
   const statut = document.getElementById("etat-brouillon");
   if (statut) {
-    statut.textContent = etat.enquete?.id === LECTURE_SEULE ? "Exemple en lecture seule" : etat.sale ? "Modifications non enregistrées" :
-      `${etat.enquete?.statut === "prete" ? "Prête" : "Brouillon"} · Enregistré`;
+    if (etat.enquete?.id === LECTURE_SEULE) statut.textContent = "Exemple en lecture seule";
+    else if (etat.enregistrement) statut.textContent = "Enregistrement…";
+    else if (etat.echec) statut.textContent = etat.echec;
+    else if (etat.sale) statut.textContent = etat.statutEnregistre === "prete"
+      ? "Modifications non enregistrées · Enregistrer remet en brouillon"
+      : "Modifications non enregistrées · Sauvegarde automatique";
+    else statut.textContent = (etat.enquete?.statut === "prete" ? "Prête" : "Brouillon") + " · Enregistré";
     statut.classList.toggle("attention", etat.sale);
   }
   const sauvegarder = application.querySelector('button[data-action="enregistrer"]');
@@ -70,7 +79,7 @@ function mettreAJourStatut() {
 
 function rendreTableau() {
   const page = element("section", "", "panneau");
-  page.append(titre("Mes enquêtes"), zoneAide("Créez un brouillon ou dupliquez une enquête existante. Les fichiers restent dans ce projet local."));
+  page.append(titre("Mes enquêtes"), zoneAide("Créez un brouillon ou dupliquez une enquête existante. Les brouillons sont enregistrés automatiquement dans ce projet local."));
   const formulaire = element("div", "", "carte");
   const champ = element("div", "", "champ");
   const label = element("label", "Titre de la nouvelle enquête"); label.htmlFor = "nouveau-titre";
@@ -109,6 +118,7 @@ function rendreAtelier() {
   const titreBarre = element("div");
   titreBarre.append(titre(enquete.titre || "Sans titre"), element("span", "", "badge"));
   titreBarre.lastChild.id = "etat-brouillon";
+  titreBarre.lastChild.setAttribute("role", "status");
   barre.append(titreBarre);
   const actions = element("div", "", "actions");
   const enregistrerBouton = bouton("Enregistrer", "enregistrer");
@@ -195,40 +205,16 @@ async function creer(sourceId = "") {
   annoncer("Enquête créée. Ouvrez « Bien commencer » pour personnaliser votre histoire, puis enregistrez le brouillon.");
 }
 
-async function enregistrer() {
-  if (!etat.enquete || etat.enregistrement) return;
-  if (etat.enquete.id === LECTURE_SEULE) throw new Error("Dupliquez cet exemple pour le modifier.");
-  const id = etat.enquete.id;
-  const soumis = etat.enquete;
-  etat.enregistrement = true;
-  mettreAJourStatut();
-  try {
-    const { enquete, revision } = await api(`/api/editeur/enquetes/${encodeURIComponent(id)}`, {
-      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(soumis),
-    });
-    if (etat.enquete?.id !== id) return;
-    etat.revision = revision;
-    etat.resultats = null;
-    if (etat.enquete === soumis) {
-      etat.enquete = enquete;
-      etat.sale = false;
-      rendre();
-      annoncer("Brouillon enregistré.");
-    } else {
-      annoncer("Brouillon enregistré. Des modifications plus récentes restent à enregistrer.");
-    }
-  } finally {
-    etat.enregistrement = false;
-    mettreAJourStatut();
-  }
-}
+const { initialiser, programmer, enregistrer } = creerSauvegarde({ etat, annoncer, mettreAJourStatut, rendre });
 
 async function valider() {
   if (etat.sale) throw new Error("Enregistrez le brouillon avant de le vérifier.");
   const id = etat.enquete.id;
+  const soumise = etat.enquete;
   const resultats = await api(`/api/editeur/enquetes/${encodeURIComponent(id)}/validation`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
   });
+  if (etat.enquete !== soumise) return;
   etat.resultats = resultats;
   etat.onglet = "tester";
   rendre();
@@ -245,13 +231,20 @@ function apercu() {
 async function activer() {
   if (etat.enquete.id === LECTURE_SEULE) throw new Error("L’exemple est en lecture seule.");
   if (etat.sale || !etat.resultats || etat.resultats.erreurs?.length) throw new Error("Enregistrez et vérifiez l’enquête avant de la marquer prête.");
-  const { enquete, revision } = await api(`/api/editeur/enquetes/${encodeURIComponent(etat.enquete.id)}/activation`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
-  });
-  etat.enquete = enquete;
-  etat.revision = revision;
-  rendre();
-  annoncer("Enquête prête à jouer.");
+  const soumise = etat.enquete;
+  if (application.inert || etat.enregistrement) return;
+  application.inert = true;
+  try {
+    const { enquete, revision } = await api(`/api/editeur/enquetes/${encodeURIComponent(soumise.id)}/activation`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Editor-Revision": etat.revision }, body: "{}",
+    });
+    if (etat.enquete !== soumise) return;
+    etat.statutEnregistre = enquete.statut;
+    etat.enquete = enquete;
+    etat.revision = revision;
+    rendre();
+    annoncer("Enquête prête à jouer.");
+  } finally { application.inert = false; }
 }
 
 function mutationListe(chemin, operation, valeur) {
@@ -268,7 +261,8 @@ function ajouterGeste(type) {
   if (!objet) throw new Error("Choisissez une cible.");
   const cle = `${action}:${objet}`;
   if (type === "declencheur") {
-    const flag = document.getElementById("nouveau-flag")?.value.trim();
+    const flag = document.getElementById("nouveau-flag")?.value.trim() ||
+      identifiantLibre(cle, Object.values(etat.enquete.declencheurs ?? {}));
     if (!/^[a-z][a-z0-9_-]{0,63}$/.test(flag)) throw new Error("Donnez un identifiant de fait valide.");
     if (Object.hasOwn(etat.enquete.declencheurs ?? {}, cle)) throw new Error("Ce déclencheur existe déjà.");
     modifier(mettreAJour(etat.enquete, ["declencheurs", cle], flag), true);
@@ -325,7 +319,7 @@ async function genererObjetsDansZone() {
     const suivant = ajouterObjetsGeneres(etat.enquete, direction, objets);
     generation.ouverte = false;
     modifier(suivant, true);
-    annoncer(`${objets.length} objet(s) ajouté(s) au brouillon de la zone ${direction}. Relisez-les avant d’enregistrer.`);
+    annoncer(`${objets.length} objet(s) ajouté(s) au brouillon de la zone ${direction}. Relisez-les avant de tester.`);
   } finally {
     generation.enCours = false;
     if (etat.session === session) rendre();
@@ -360,9 +354,11 @@ function gererChangement(event) {
       if (!fichier) return;
       if (!["image/png", "image/jpeg", "image/webp"].includes(fichier.type)) throw new Error("Format d’image non pris en charge.");
       const nom = nettoyer(fichier.name);
+      const session = etat.session;
       const { chemin } = await api(`/api/editeur/enquetes/${encodeURIComponent(etat.enquete.id)}/images?nom=${encodeURIComponent(nom)}`, {
         method: "POST", headers: { "Content-Type": fichier.type }, body: fichier,
       });
+      if (etat.session !== session) return;
       modifier(mettreAJour(etat.enquete, JSON.parse(cible.dataset.path), chemin), true);
       annoncer("Image importée. Enregistrez le brouillon pour conserver son chemin.");
     }

@@ -73,8 +73,8 @@ export function rendreObjets(enquete, selection) {
   const lateral = element("aside", "", "panneau");
   lateral.append(titre("Objets"));
   const ajout = element("div", "", "champ");
-  const label = element("label", "Identifiant du nouvel objet"); label.htmlFor = "nouvel-objet";
-  const input = element("input"); input.id = "nouvel-objet"; input.placeholder = "ex. cle_doree";
+  const label = element("label", "Nom du nouvel objet"); label.htmlFor = "nouvel-objet";
+  const input = element("input"); input.id = "nouvel-objet"; input.placeholder = "ex. Clé dorée";
   ajout.append(label, input, bouton("+ Ajouter l’objet", "ajouter-objet"));
   lateral.append(ajout);
   const liste = element("div", "", "liste-selection");

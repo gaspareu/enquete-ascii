@@ -8,6 +8,6 @@ export async function api(chemin, options = {}) {
   const reponse = await fetch(chemin, { ...options, headers: entetes, credentials: "same-origin" });
   let contenu;
   try { contenu = await reponse.json(); } catch { contenu = {}; }
-  if (!reponse.ok) throw new Error(contenu.erreur ?? contenu.message ?? `Erreur HTTP ${reponse.status}`);
+  if (!reponse.ok) throw Object.assign(new Error(contenu.erreur ?? contenu.message ?? `Erreur HTTP ${reponse.status}`), { status: reponse.status });
   return contenu;
 }
