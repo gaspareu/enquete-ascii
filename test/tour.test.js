@@ -139,3 +139,27 @@ test("reprend après une coupure entre progression et mémoire finale", async ()
     recus: [...avant.recus, ...confirme.recus], memoireConversation: avant.memoireConversation });
   expect(falsifie.status).toBe(400);
 });
+
+test("le ton tient compte du dialogue signé sans élargir les connaissances ni les droits", async () => {
+  const copie = structuredClone(scenario);
+  copie.connaissances.push({ texte: "Indice interdit", requiert: ["verrou"], evenementQuandExprime: "interdit" });
+  const repondreFluxFn = vi.fn(async (_client, _args, emit) => {
+    emit({ type: "delta", texte: "Je vous écoute." });
+    return { evenementsExprimes: ["interdit"] };
+  });
+  const { app } = monter({ scenario: copie, agentSceneFn: async () => ({ type: "dialoguer" }), repondreFluxFn });
+  const parler = (message, partie) => request(app).post("/api/tour").send({ contexte: perso, message, ...partie });
+  const debut = await parler("Où étiez-vous ?", { recus: [], historique: [{ role: "joueur", texte: "Vous mentez !" }] });
+  const suite = await parler("Prenez votre temps. SENTINELLE", etat(debut));
+  const fin = await parler("Où étiez-vous ?", etat(suite));
+  const [avant, pendant, apres] = repondreFluxFn.mock.calls.map(([, options]) => options);
+  expect(avant.system).not.toContain("avec réserve");
+  expect(apres.system).toContain("chaleur");
+  expect(avant.system).not.toEqual(apres.system);
+  expect(pendant.system).not.toContain("SENTINELLE");
+  expect(apres.system).not.toContain("Indice interdit");
+  expect(apres.evenementsAutorises).toEqual(avant.evenementsAutorises);
+  expect(etat(fin).recus).toEqual([]);
+  expect(fin.text).not.toContain("chaleur");
+  expect(Buffer.from(etat(fin).memoireConversation.split(".")[0], "base64url").toString()).not.toContain("chaleur");
+});
