@@ -14,6 +14,30 @@ function monter(options={}) {
 function events(rep) {return decoupeTrames(rep.text).trames.map(({event,data})=>({event,...JSON.parse(data)}));}
 function etat(rep,avant=[]) {const e=events(rep);return {recus:[...avant,...e.filter(t=>t.event==="progression").flatMap(t=>t.recus??[])],memoireConversation:e.find(t=>t.event==="memoire").token};}
 
+test("dater les rendez-vous de l'agenda n'expose ni la révélation ni un détail de reliure", async () => {
+  const contexte = { type: "zone", id: "NE" };
+  const agentSceneFn = vi.fn()
+    .mockResolvedValueOnce({ type: "interagir", action: "fouiller", cibleId: "NE" })
+    .mockResolvedValueOnce({ type: "interagir", action: "examiner", cibleId: "agenda", angle: "date" })
+    .mockResolvedValueOnce({ type: "interagir", action: "examiner", cibleId: "agenda", angle: "aspect" });
+  const { app } = monter({ agentSceneFn });
+  const fouille = await request(app).post("/api/tour").send({ contexte, message: "Fouiller", recus: [] });
+  const premier = await request(app).post("/api/tour").send({
+    contexte, message: "Quelle est la date des rendez-vous ?", ...etat(fouille),
+  });
+  const agenda = scenario.objets.agenda;
+  const observation = events(premier).find(t => t.event === "observation").texte;
+  expect(observation).toContain(agenda.apercu);
+  expect(observation).toContain("jour");
+  expect(observation).not.toContain(agenda.observations.couverture);
+  expect(observation).not.toContain(agenda.description);
+  const second = await request(app).post("/api/tour").send({
+    contexte, message: "Et la couverture ?", ...etat(premier, etat(fouille).recus),
+  });
+  expect(events(second).find(t => t.event === "observation").texte).toContain(agenda.observations.couverture);
+  expect(agentSceneFn.mock.calls[2][1].projection.faits).toContainEqual({ cibleId: "agenda", texte: agenda.apercu });
+});
+
 describe("orchestration des scènes",()=>{
   test("une navigation explicite ne fait aucun appel modèle et annonce une fois",async()=>{
     const {app,agentSceneFn}=monter(); const rep=await request(app).post("/api/tour").send({contexte:perso,navigation:nord,recus:[]});
