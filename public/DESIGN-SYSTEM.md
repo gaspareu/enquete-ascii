@@ -140,6 +140,12 @@ qu'une valeur arbitraire. Gouttières de la grille de jeu : `--esp-md`.
   existants ; aucune animation n’est ajoutée. Le guide distingue l’activation
   locale du futur partage web.
 
+- **Carnet d’enquête** — Le bouton du sac ouvre un dialogue natif, fermable
+  avec Échap. Les rubriques repliables distinguent la chronologie et les faits
+  publics des hypothèses personnelles. Le titre reste visible au défilement.
+  Le cadre vert et le voile reprennent les tokens du terminal. Sous `48rem`,
+  les sélecteurs de rapprochement s’empilent.
+
 ## Mouvement & ambiance CRT
 
 Subtil par défaut. Tokens : `--duree-survol` (transitions), `--duree-clignotement`

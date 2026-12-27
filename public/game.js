@@ -14,6 +14,7 @@ import { creerTour, creerRenduDialogue } from "./journal-dom.js";
 import { creerParcoursHistorique } from "./chat-historique.js";
 import { creerRenduScenes } from "./scene-dom.js";
 import { creerModeVocal } from "./voix.js";
+import { brancherCarnet } from "./carnet.js";
 import { creerDebrief } from "./debrief.js";
 import { creerSuiviJournal } from "./journal-scroll.js";
 import { brancherSaisieChat } from "./saisie-chat.js";
@@ -350,6 +351,8 @@ const ouvrirDebrief = creerDebrief({
 elAccuser.addEventListener("click", () => {
   if (vue) ouvrirDebrief();
 });
+
+brancherCarnet({ apiBase, obtenirVue: () => vue, obtenirEtat: () => etat, obtenirPistes: () => pistes });
 
 brancherControlesVoix({
   modeVocal,
