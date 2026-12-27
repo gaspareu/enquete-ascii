@@ -142,6 +142,10 @@ export const scenario = {
     // ----- Objets utiles -----
     distinction: {
       nom: "Distinction d'architecture",
+      limites: {
+        "identite": "Le trait sous les mots ne suffit pas à reconnaître la main qui les a soulignés.",
+        "date": "Le prix remonte au mois dernier. Rien ne date le trait dans la marge."
+      },
       observations: {
         cadre: "Une fine poussière s'est logée dans les angles du cadre.",
         verre: "Le verre porte une petite rayure visible dans la lumière de l'atelier.",
@@ -153,6 +157,10 @@ export const scenario = {
     },
     agenda: {
       nom: "Agenda d'Hélène",
+      limites: {
+        "date": "Vous déchiffrez une heure, 19 h. Ces notes ne permettent pas de fixer le jour du rendez-vous.",
+        "identite": "L’initiale « M. » ne suffit pas à elle seule pour identifier le contact."
+      },
       observations: {
         couverture: "La couverture souple a blanchi le long de la tranche.",
         elastique: "L'élastique qui le ferme a perdu un peu de sa tension.",
@@ -168,6 +176,10 @@ export const scenario = {
     },
     theiere: {
       nom: "Plateau à tisane",
+      limites: {
+        "identite": "Les deux tasses ne portent aucun signe qui désigne la personne qui accompagnait Hélène.",
+        "cause": "À l’œil nu, impossible de déterminer la composition exacte de la tisane."
+      },
       observations: {
         ceramique: "Une minuscule ébréchure marque le bord de la théière.",
         anse: "L'anse est lisse à force d'être saisie au même endroit.",
@@ -179,6 +191,11 @@ export const scenario = {
     },
     plaquette_somniferes: {
       nom: "Plaquette de somnifères",
+      limites: {
+        "date": "Vous ne pouvez pas dater le moment où les comprimés ont été retirés.",
+        "identite": "Rien sur les alvéoles vides ne permet de savoir qui a retiré les comprimés.",
+        "cause": "La plaquette vide ne prouve pas que quelqu’un a avalé les comprimés."
+      },
       observations: {
         plastique: "Le plastique transparent est froissé sur un côté.",
         aluminium: "La feuille d'aluminium crépite doucement quand on la retourne.",
@@ -193,6 +210,10 @@ export const scenario = {
     },
     mot_manuscrit: {
       nom: "Mot manuscrit",
+      limites: {
+        "date": "Ni les plis du papier ni l’encre ne permettent de dater la rédaction.",
+        "identite": "Cette écriture ne suffit pas à elle seule à identifier la personne qui tenait le stylo."
+      },
       observations: {
         papier: "Le papier a été plié deux fois puis déplié à plat.",
         encre: "Une petite tache d'encre épaissit la fin d'un trait.",
@@ -220,6 +241,10 @@ export const scenario = {
     },
     telephone: {
       nom: "Téléphone d'Hélène",
+      limites: {
+        "identite": "Ni les traces de doigts ni les tentatives de déverrouillage ne permettent d’identifier la personne qui a manipulé le téléphone.",
+        "date": "Les consultations ont eu lieu de nuit. Vous ne pouvez pas en préciser l’heure."
+      },
       observations: {
         ecran: "Des traces de doigts s'effacent en biais sur l'écran.",
         coque: "La coque est polie aux endroits où la main la tient.",

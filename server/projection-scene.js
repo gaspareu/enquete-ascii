@@ -2,7 +2,6 @@
 import { construireCatalogueInterprete } from "./interprete.js";
 import { deriverEtat, deriverFlagsVisibles } from "./etat.js";
 import { construitProjectionPrompt } from "./prompt.js";
-import { composerObservation } from "./observations.js";
 import { faitsPourDestinataire } from "./hooks-histoire.js";
 import { scenePourContexte, scenesDepuisScenario } from "./scenes.js";
 
@@ -20,11 +19,10 @@ export function projectionScene(scenario, evenements, contexte) {
     const objet = scenario.objets[evenement.cible];
     const flag = scenario.declencheurs?.[`examiner:${evenement.cible}`];
     const revele = !flag || deriverEtat(scenario, prefixe).flags.includes(flag);
-    const numero = prefixe.filter((e) => e.type === "examiner" && e.cible === evenement.cible).length;
-    vus.set(evenement.cible, { cibleId: evenement.cible, texte: composerObservation({
-      texteVisible: revele ? objet.description : (objet.apercu ?? objet.description),
-      observations: objet.observations, examenNumero: numero,
-    }) });
+    // Le reçu atteste le texte de base. Le détail choisi selon la demande
+    // figure uniquement dans la mémoire authentifiée de la scène.
+    const texte = revele ? objet.description : (objet.apercu ?? objet.description);
+    vus.set(evenement.cible, { cibleId: evenement.cible, texte });
   }
   return {
     scene, catalogue,

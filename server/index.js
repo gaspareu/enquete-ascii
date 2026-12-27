@@ -1,5 +1,5 @@
 import { MODELE_PAR_DEFAUT, MODELE_EXPLORATION_PAR_DEFAUT, verifierModelesScenes } from "./model.js";
-import { randomBytes } from "node:crypto";
+import { cleProgression } from "./cle-progression.js";
 import { creerApplication } from "./app.js";
 import { creerClient } from "./claude.js";
 
@@ -35,7 +35,7 @@ if (client) await verifierModelesScenes(client, [modelPersonnage, modelExplorati
 const mode = process.argv.includes("--editor") ? "editeur" : "jeu";
 const app = creerApplication({
   mode,
-  secret: randomBytes(32),
+  secret: cleProgression(process.env.CLE_PROGRESSION),
   client,
   model: modelPersonnage,
   modelExploration,

@@ -14,6 +14,30 @@ function monter(options={}) {
 function events(rep) {return decoupeTrames(rep.text).trames.map(({event,data})=>({event,...JSON.parse(data)}));}
 function etat(rep,avant=[]) {const e=events(rep);return {recus:[...avant,...e.filter(t=>t.event==="progression").flatMap(t=>t.recus??[])],memoireConversation:e.find(t=>t.event==="memoire").token};}
 
+test("dater les rendez-vous de l'agenda n'expose ni la révélation ni un détail de reliure", async () => {
+  const contexte = { type: "zone", id: "NE" };
+  const agentSceneFn = vi.fn()
+    .mockResolvedValueOnce({ type: "interagir", action: "fouiller", cibleId: "NE" })
+    .mockResolvedValueOnce({ type: "interagir", action: "examiner", cibleId: "agenda", angle: "date" })
+    .mockResolvedValueOnce({ type: "interagir", action: "examiner", cibleId: "agenda", angle: "aspect" });
+  const { app } = monter({ agentSceneFn });
+  const fouille = await request(app).post("/api/tour").send({ contexte, message: "Fouiller", recus: [] });
+  const premier = await request(app).post("/api/tour").send({
+    contexte, message: "Quelle est la date des rendez-vous ?", ...etat(fouille),
+  });
+  const agenda = scenario.objets.agenda;
+  const observation = events(premier).find(t => t.event === "observation").texte;
+  expect(observation).toContain(agenda.apercu);
+  expect(observation).toContain("jour");
+  expect(observation).not.toContain(agenda.observations.couverture);
+  expect(observation).not.toContain(agenda.description);
+  const second = await request(app).post("/api/tour").send({
+    contexte, message: "Et la couverture ?", ...etat(premier, etat(fouille).recus),
+  });
+  expect(events(second).find(t => t.event === "observation").texte).toContain(agenda.observations.couverture);
+  expect(agentSceneFn.mock.calls[2][1].projection.faits).toContainEqual({ cibleId: "agenda", texte: agenda.apercu });
+});
+
 describe("orchestration des scènes",()=>{
   test("une navigation explicite ne fait aucun appel modèle et annonce une fois",async()=>{
     const {app,agentSceneFn}=monter(); const rep=await request(app).post("/api/tour").send({contexte:perso,navigation:nord,recus:[]});
@@ -138,4 +162,28 @@ test("reprend après une coupure entre progression et mémoire finale", async ()
   const falsifie = await request(app).post("/api/tour").send({ message: "Reprendre", contexte: nord,
     recus: [...avant.recus, ...confirme.recus], memoireConversation: avant.memoireConversation });
   expect(falsifie.status).toBe(400);
+});
+
+test("le ton tient compte du dialogue signé sans élargir les connaissances ni les droits", async () => {
+  const copie = structuredClone(scenario);
+  copie.connaissances.push({ texte: "Indice interdit", requiert: ["verrou"], evenementQuandExprime: "interdit" });
+  const repondreFluxFn = vi.fn(async (_client, _args, emit) => {
+    emit({ type: "delta", texte: "Je vous écoute." });
+    return { evenementsExprimes: ["interdit"] };
+  });
+  const { app } = monter({ scenario: copie, agentSceneFn: async () => ({ type: "dialoguer" }), repondreFluxFn });
+  const parler = (message, partie) => request(app).post("/api/tour").send({ contexte: perso, message, ...partie });
+  const debut = await parler("Où étiez-vous ?", { recus: [], historique: [{ role: "joueur", texte: "Vous mentez !" }] });
+  const suite = await parler("Prenez votre temps. SENTINELLE", etat(debut));
+  const fin = await parler("Où étiez-vous ?", etat(suite));
+  const [avant, pendant, apres] = repondreFluxFn.mock.calls.map(([, options]) => options);
+  expect(avant.system).not.toContain("avec réserve");
+  expect(apres.system).toContain("chaleur");
+  expect(avant.system).not.toEqual(apres.system);
+  expect(pendant.system).not.toContain("SENTINELLE");
+  expect(apres.system).not.toContain("Indice interdit");
+  expect(apres.evenementsAutorises).toEqual(avant.evenementsAutorises);
+  expect(etat(fin).recus).toEqual([]);
+  expect(fin.text).not.toContain("chaleur");
+  expect(Buffer.from(etat(fin).memoireConversation.split(".")[0], "base64url").toString()).not.toContain("chaleur");
 });

@@ -1,6 +1,8 @@
+import { nombreExamens } from "./point-reprise.js";
 // Un tour complet est arbitré ici ; les agents ne signent aucune action.
 import { scenePourContexte } from "./scenes.js";
 import { projectionScene, projectionPersonnage } from "./projection-scene.js";
+import { consigneAttitude } from "./psychologie.js";
 import { historiqueLocal, ajouterTourMemoire } from "./memoire-scene.js";
 import { deriverEtat, deriverFlagsVisibles } from "./etat.js";
 import { evaluerCapacite } from "./capacites.js";
@@ -65,13 +67,14 @@ export async function orchestrerTour({ scenario, secret, identite, client, model
     etatTour.verification = verifierRecus(secret, [...avant.recus, ...resultat.recus], identite);
     if (!etatTour.verification.ok) throw new Error("Progression invalide.");
     const objet = scenario.objets[intention.cible];
-    const texte = intention.action === "examiner" ? composerObservation({ texteVisible: resultat.narration,
+    const texte = intention.action === "examiner" ? composerObservation({ question: demande.message, texteVisible: resultat.narration,
       observations: objet.observations, limites: objet.limites, angle: decision.angle,
-      examenNumero: avant.evenements.filter((e) => e.type === "examiner" && e.cible === intention.cible).length + 1 }) : resultat.narration;
+      examenNumero: nombreExamens(avant.evenements, intention.cible) + 1 }) : resultat.narration;
     memoriser("exploration", [{ role: "systeme", texte }]);
+    emit("observation", { texte });
     emit("progression", { recus: resultat.recus, etatPublic: resultat.etatPublic,
       pistes: pistesPourFlags(scenario, deriverFlagsVisibles(scenario, etatTour.verification.evenements)) });
-    emit("observation", { texte }); return;
+    return;
   }
   if (decision.type !== "dialoguer") throw new Error("Décision inconnue.");
   const avant = etatTour.verification;
@@ -80,9 +83,11 @@ export async function orchestrerTour({ scenario, secret, identite, client, model
   const projection = projectionPersonnage(scenario, avant.evenements);
   const acquis = deriverEtat(scenario, avant.evenements).actionsEffectuees;
   const evenementsAutorises = projection.evenementsAutorises.filter((e) => !acquis.includes(e));
+  const historique = historiqueLocal(etatTour.memoire, scene.id, "personnage");
+  const attitude = consigneAttitude(historique, demande.message, avant.evenements);
   let parole = "";
   const sortie = await repondreFluxFn(client, { ...projection,
-    historique: historiqueLocal(etatTour.memoire, scene.id, "personnage"), message: demande.message,
+    system: [projection.system, attitude].join("\n\n"), historique, message: demande.message,
     model, evenementsAutorises, personnageNom: scene.nom }, (evenement) => {
     if (!["delta", "didascalie"].includes(evenement?.type) || typeof evenement.texte !== "string") return;
     if (evenement.type === "delta") parole += evenement.texte;

@@ -7,3 +7,4 @@ coverage/
 # Config Claude Code : settings.json est partagé (versionné),
 # settings.local.json reste local à chaque machine.
 .claude/settings.local.json
+/.cle-progression
