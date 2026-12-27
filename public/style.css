@@ -563,3 +563,69 @@ button:disabled:hover {
     transition: none !important;
   }
 }
+
+/* Carnet personnel, accessible depuis le sac. */
+#btn-carnet {
+  margin-bottom: var(--esp-md);
+  color: var(--c-vert);
+}
+#carnet {
+  width: min(var(--largeur-plein), var(--largeur-observation-max));
+  max-height: var(--hauteur-modale-max);
+  padding: 0 var(--esp-2xl) var(--esp-2xl);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  background: var(--c-fond-panneau);
+  color: var(--c-ambre);
+  border: var(--trait) solid var(--c-vert);
+}
+#carnet::backdrop { background: var(--c-voile); }
+#carnet header, #liens li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-md);
+}
+#carnet header {
+  position: sticky;
+  top: 0;
+  background: var(--c-fond-panneau);
+  padding: var(--esp-xl) 0;
+}
+#carnet h2, #carnet h3 {
+  color: var(--c-vert);
+  font-size: var(--taille-base);
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+#carnet h3 { margin-top: var(--esp-2xl); }
+#carnet summary {
+  cursor: pointer;
+  padding: var(--esp-lg) 0;
+  border-bottom: var(--trait) dashed var(--c-bordure);
+}
+#carnet ul, #carnet ol { padding-left: var(--esp-3xl); }
+#carnet li {
+  margin-bottom: var(--esp-md);
+  white-space: pre-wrap;
+}
+#carnet #liens { padding: 0; }
+#carnet .paire {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: var(--esp-md);
+}
+#carnet select, #notes {
+  padding: var(--esp-md);
+  width: var(--largeur-plein);
+  font: inherit;
+  color: inherit;
+  background: var(--c-surface);
+  border: var(--trait) solid var(--c-ambre-faible);
+}
+#notes { resize: vertical; }
+#etat-notes { font-size: var(--taille-petite); }
+@media (max-width: 48rem) {
+  #carnet .paire { grid-template-columns: minmax(0, 1fr); }
+}

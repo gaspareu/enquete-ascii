@@ -21,6 +21,7 @@ export default defineConfig({
         "editeur/actions-agents.js",
         "public/state.js",
         "public/render.js",
+        "public/carnet.js",
         "public/game.js",
         "public/chat-historique.js",
         "public/journal-dom.js",

@@ -65,10 +65,46 @@
         <section id="panneau-sac">
           <h2>SAC</h2>
           <ul id="sac"></ul>
+          <button id="btn-carnet" type="button" aria-haspopup="dialog" aria-controls="carnet">CARNET</button>
           <button id="btn-accuser" type="button">⚖ ACCUSER</button>
         </section>
       </aside>
     </div>
+
+    <dialog id="carnet" aria-labelledby="titre-carnet">
+      <header>
+        <h2 id="titre-carnet">CARNET D’ENQUÊTE</h2>
+        <button id="fermer-carnet" type="button" autofocus>Fermer</button>
+      </header>
+      <details>
+        <summary>Indices découverts (<span id="nombre-indices"></span>)</summary>
+        <ul id="indices"></ul>
+      </details>
+      <details>
+        <summary>Déclarations du personnage</summary>
+        <ol id="declarations"></ol>
+      </details>
+      <details>
+        <summary>Chronologie de l’enquête</summary>
+        <ol id="chronologie"></ol>
+      </details>
+      <details>
+        <summary>Pistes d’interrogatoire</summary>
+        <ul id="questions-carnet"></ul>
+      </details>
+      <h3>Mes hypothèses</h3>
+      <p>Rapprochez deux indices puis notez vos déductions. Vous seul jugez du lien.</p>
+      <div class="paire">
+        <select id="indice-a" aria-label="Premier indice"></select>
+        <select id="indice-b" aria-label="Second indice"></select>
+        <button type="button" id="lier">Rapprocher</button>
+      </div>
+      <ul id="liens"></ul>
+      <label for="notes">Notes personnelles</label>
+      <textarea id="notes" rows="4" maxlength="8000" aria-describedby="etat-notes"></textarea>
+      <p id="etat-notes" role="status"></p>
+      <button type="button" id="effacer-notes">Effacer mes notes et rapprochements</button>
+    </dialog>
 
     <div id="modale" class="cache" role="dialog" aria-modal="true">
       <div id="modale-contenu"></div>
