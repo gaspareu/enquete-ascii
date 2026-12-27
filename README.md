@@ -282,3 +282,9 @@ La V1 adapte les huit zones et le personnage ; les vraies pièces et personnages
 multiples sont différés. La mémoire est bornée (12 entrées par canal, 48 au total,
 90 Ko de contenu UTF-8) et contient uniquement des échanges publics ; sa signature
 n’est pas un chiffrement. Aucun gain de coût ou de latence n’est présumé.
+
+### Reprise locale d’une enquête
+
+Le jeu reprend automatiquement la dernière partie dans le même navigateur pour la même version de l’enquête. Le journal des 500 dernières entrées est conservé en clair sur cet appareil. Sur un ordinateur partagé, utilisez **Recommencer** pour effacer votre partie. **Rejouer** après le verdict repart également de zéro. Gardez un seul onglet de jeu ouvert par enquête.
+
+Au premier démarrage, le serveur crée une clé privée dans `.cle-progression`, hors du dossier public. En environnement partagé ou sans disque persistant, définissez `CLE_PROGRESSION` avec 32 octets aléatoires encodés en 64 caractères hexadécimaux. Utilisez la même valeur sur les instances d’un environnement et conservez-la dans un gestionnaire de secrets. Changer cette clé invalide les parties enregistrées. Le [plan de reprise](docs/priorite-2.md) détaille les limites.

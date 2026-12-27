@@ -37,3 +37,11 @@ describe("contrat de scénario", () => {
     expect(scenario.objets.courrier_syndic_dechire.nom).toContain("syndic");
   });
 });
+
+test("les limites des indices sont identiques dans les deux versions d’Hélène", async () => {
+  const { default: helene } = await import("../data/enquetes/helene/scenario.json");
+  for (const id of ["agenda", "telephone", "distinction", "mot_manuscrit", "plaquette_somniferes", "theiere", "plante_fanee"]) {
+    expect(helene.objets[id].limites, id).toBeDefined();
+    expect(helene.objets[id].limites).toEqual(scenario.objets[id].limites);
+  }
+});

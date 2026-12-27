@@ -115,6 +115,7 @@ function monterFetch(reponses = {}) {
       if (reponses.scenarioRejete) return rep({ erreur: "Enquête indisponible." }, false);
       return rep(reponses.scenario ?? VUE);
     }
+    if (chemin === "/api/reprise") return reponses.repriseFn(JSON.parse(opts.body));
     if (chemin === "/api/tour") return reponses.tourFn(JSON.parse(opts.body));
     if (chemin === "/api/interpreter") {
       if (reponses.interpreterErreur) throw new Error("réseau");
@@ -1062,4 +1063,53 @@ describe("chat orchestré par scène", () => {
     expect(JSON.parse(appels[1][1].body)).toMatchObject({ recus: ["confirme"], memoireConversation: "memoire-confirmee" });
   });
 
+});
+
+test("reprend immédiatement après une progression sans fin de flux, avec inventaire revalidé", async () => {
+  localStorage.clear();
+  const scenario = { ...VUE, orchestration:"scenes", revision:"v1" };
+  const contexte = {type:"zone",id:"N"};
+  const flux = fluxManuel();
+  await charger({ scenario, tourFn: () => ({ ok:true, body:flux.stream }) });
+  envoyerMessage("Je ramasse la clé");
+  flux.push('event: contexte\ndata: '+JSON.stringify({contexte})+'\n\n');
+  flux.push('event: progression\ndata: '+JSON.stringify({recus:["r"], memoireConversation:"m", etatPublic:{sac:["faux"]}})+'\n\n');
+  await vi.waitFor(() => expect(localStorage.length).toBe(1));
+  flux.fin();
+  await vi.waitFor(() => expect($("message").disabled).toBe(false));
+  const repriseFn = vi.fn(() => rep({etatPublic:{sac:["cle"], objetsConnus:OBJETS_CONNUS}, pistes:[]}));
+  await charger({ scenario, repriseFn });
+  expect(repriseFn).toHaveBeenCalledWith({contexte,recus:["r"],memoireConversation:"m"});
+  expect($("sac").textContent).toContain("Petite clé");
+  expect($("dialogue").textContent).toContain("Je ramasse la clé");
+  expect($("plan").querySelector(".active").textContent).toBe("N");
+  await charger({ scenario:{ ...scenario, revision:"v2" }, repriseFn });
+  expect(repriseFn).toHaveBeenCalledTimes(1);
+  expect($("dialogue").textContent).not.toContain("Je ramasse la clé");
+  localStorage.clear();
+});
+
+test("ne remplace pas une partie si le contrôle serveur est indisponible", async () => {
+  const scenario = { ...VUE, orchestration:"scenes", revision:"v1" };
+  const cle = "enquete:v1:/api";
+  const brut = JSON.stringify({ revision:"v1", recus:[], historique:[], memoireConversation:"m", contexte:{type:"zone",id:"N"} });
+  localStorage.setItem(cle, brut);
+  document.body.innerHTML = MARKUP;
+  global.fetch = monterFetch({ scenario, repriseFn: () => { throw new Error("réseau"); } });
+  vi.resetModules();
+  await import("../public/game.js");
+  await vi.waitFor(() => expect($("modale-contenu").textContent).toContain("Réessayer"));
+  expect($("message").disabled).toBe(true);
+  expect(localStorage.getItem(cle)).toBe(brut);
+  localStorage.clear();
+});
+
+test("stockage désactivé : la partie reste jouable et l’utilisateur est averti", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("désactivé"); });
+  await charger({ scenario:{ ...VUE, orchestration:"scenes", revision:"v1" } });
+  expect($("dialogue").textContent).toContain("Sauvegarde locale indisponible");
+  expect($("message").disabled).toBe(false);
+  boutonParTexte(document, "Recommencer").click();
+  boutonParTexte($("modale-contenu"), "Annuler").click();
+  expect($("modale").classList.contains("cache")).toBe(true);
 });
