@@ -38,7 +38,7 @@ function attraper(fn) {
   });
 }
 
-export function creerRouteurEditeur({ depot, client = null, model = MODELE_PAR_DEFAUT, jeton = randomBytes(32).toString("base64url") }) {
+export function creerRouteurEditeur({ depot, origineJeu, client = null, model = MODELE_PAR_DEFAUT, jeton = randomBytes(32).toString("base64url") }) {
   const routeur = express.Router();
 
   routeur.use((req, res, next) => {
@@ -46,7 +46,7 @@ export function creerRouteurEditeur({ depot, client = null, model = MODELE_PAR_D
     next();
   });
 
-  routeur.get("/session", (_req, res) => res.json({ jeton }));
+  routeur.get("/session", (_req, res) => res.json({ jeton, origineJeu }));
 
   routeur.use((req, res, next) => {
     if (!jetonValide(req.get("X-Editor-Token"), jeton)) {
@@ -98,7 +98,14 @@ export function creerRouteurEditeur({ depot, client = null, model = MODELE_PAR_D
     }
   }));
 
-  routeur.put("/enquetes/:id", attraper(async (req, res) => {
+  function exigerRevision(req, res, next) {
+    if (!req.get("X-Editor-Revision")?.trim()) {
+      return res.status(428).json({ erreur: "Révision requise. Rouvrez l’enquête avant de continuer." });
+    }
+    next();
+  }
+
+  routeur.put("/enquetes/:id", exigerRevision, attraper(async (req, res) => {
     res.json(await depot.enregistrer(req.params.id, req.body, req.get("X-Editor-Revision")));
   }));
 
@@ -106,7 +113,7 @@ export function creerRouteurEditeur({ depot, client = null, model = MODELE_PAR_D
     res.json(await depot.verifier(req.params.id));
   }));
 
-  routeur.post("/enquetes/:id/activation", attraper(async (req, res) => {
+  routeur.post("/enquetes/:id/activation", exigerRevision, attraper(async (req, res) => {
     res.json(await depot.activer(req.params.id, req.get("X-Editor-Revision")));
   }));
 

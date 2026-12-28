@@ -1113,3 +1113,31 @@ test("stockage désactivé : la partie reste jouable et l’utilisateur est aver
   boutonParTexte($("modale-contenu"), "Annuler").click();
   expect($("modale").classList.contains("cache")).toBe(true);
 });
+
+test("si l’effacement échoue, la modale reste ouverte et propose de réessayer", async () => {
+  localStorage.clear();
+  await charger({ scenario:{ ...VUE, orchestration:"scenes", revision:"v1" } });
+  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("refus"); });
+  boutonParTexte(document, "Recommencer").click();
+  boutonParTexte($("modale-contenu"), "Effacer et recommencer").click();
+  expect($("modale-contenu").textContent).toContain("Réessayer");
+});
+
+test("la partie sans sauvegarde ignore le journal existant et ne persiste pas les tours", async () => {
+  const cle = "enquete:v1:/api";
+  const brut = JSON.stringify({ revision:"v1", recus:[], historique:[], memoireConversation:"m", contexte:{type:"zone",id:"N"} });
+  localStorage.setItem(cle, brut);
+  history.replaceState({}, "", "/?prive=1");
+  try {
+    const repriseFn = vi.fn();
+    const scenario = { ...VUE, orchestration:"scenes", revision:"v1" };
+    const flux = fluxManuel();
+    await charger({ scenario, repriseFn, tourFn: () => ({ ok:true, body:flux.stream }) });
+    expect(repriseFn).not.toHaveBeenCalled();
+    envoyerMessage("Une question");
+    flux.push('event: memoire\ndata: {"token":"autre"}\n\n');
+    flux.fin();
+    await vi.waitFor(() => expect($("message").disabled).toBe(false));
+    expect(localStorage.getItem(cle)).toBe(brut);
+  } finally { history.replaceState({}, "", "/"); localStorage.clear(); }
+});

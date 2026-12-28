@@ -1,7 +1,8 @@
 import { MODELE_PAR_DEFAUT, MODELE_EXPLORATION_PAR_DEFAUT } from "./model.js";
 // Assemblage HTTP des enquêtes ; la source privée reste hors de public/.
 
-import { randomBytes } from "node:crypto";
+import { accesAtelier } from "./acces-atelier.js";
+import { createHash, randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -29,7 +30,7 @@ export function creerApplication({
   modelInterprete = model,
   modelExploration = MODELE_EXPLORATION_PAR_DEFAUT,
   voix = null,
-  jetonEditeur,
+  jetonEditeur, motDePasseAtelier, portJeu = 3000,
 } = {}) {
   const app = express();
   const publicDir = join(racineProjet, "public");
@@ -37,12 +38,29 @@ export function creerApplication({
   const depot = depotEnquetes ?? creerDepotEnquetes({ racine: racineEnquetes, imagesDir });
   const routeurs = new Map();
 
+  if (mode === "editeur") app.use(accesAtelier(motDePasseAtelier));
   app.get("/", (_req, res) => res.sendFile(join(publicDir, "enquetes.html")));
-  app.use(express.static(publicDir, { index: false }));
+  // Les images importées passent obligatoirement par la vérification de publication.
+  app.get(/^\/(?:[a-z0-9-]+\.(?:js|css|html)|images\/[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp))$/i,
+    express.static(publicDir, { index: false }));
+  app.get("/images/enquetes/:id/:nom", async (req, res) => {
+    const { id, nom } = req.params;
+    if (!/^[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp)$/i.test(nom)) return repondreIntrouvable(res);
+    try {
+      const { enquete } = await depot.lire(id, { inclureBrouillons: mode === "editeur" });
+      const references = [...Object.values(enquete.personnage?.portraits ?? {}),
+        ...Object.values(enquete.zones ?? {}).map(zone => zone.illustration)];
+      if (mode !== "editeur" && !references.includes(`/images/enquetes/${id}/${nom}`)) {
+        return repondreIntrouvable(res);
+      }
+      res.set("Cache-Control", "no-store");
+      return res.sendFile(nom, { root: join(imagesDir, id) });
+    } catch { return repondreIntrouvable(res); }
+  });
 
   if (mode === "editeur") {
     app.use("/editeur", express.static(editeurDir, { index: "index.html" }));
-    app.use("/api/editeur", creerRouteurEditeur({ depot, client, model, jeton: jetonEditeur }));
+    app.use("/api/editeur", creerRouteurEditeur({ depot, client, model, jeton: jetonEditeur, origineJeu: `http://127.0.0.1:${portJeu}` }));
   }
 
   app.use(express.json({ limit: "256kb" }));
@@ -104,6 +122,8 @@ export function creerApplication({
   // Compatibilité avec les liens/tests historiques pendant la migration.
   app.use("/api", creerRouteur({
     scenario: scenarioHistorique,
+    scenarioId: "historique:helene",
+    revision: createHash("sha256").update(JSON.stringify(scenarioHistorique)).digest("base64url"),
     secret,
     client,
     model,

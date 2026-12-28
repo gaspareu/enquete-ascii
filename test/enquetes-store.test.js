@@ -21,17 +21,17 @@ describe("dépôt local d'enquêtes", () => {
     const cree = await depot.creer({ id: "mon-enquete" });
     expect(cree.enquete).toMatchObject({ id: "mon-enquete", schemaVersion: 1, statut: "brouillon" });
     const modifie = { ...cree.enquete, titre: "Mon enquête" };
-    const sauve = await depot.enregistrer("mon-enquete", modifie);
+    const sauve = await depot.enregistrer("mon-enquete", modifie, cree.revision);
     expect(sauve.revision).not.toBe(cree.revision);
     expect((await depot.lire("mon-enquete", { inclureBrouillons: true })).enquete.titre).toBe("Mon enquête");
     await expect(depot.lire("mon-enquete")).rejects.toMatchObject({ status: 404 });
-    await expect(depot.activer("mon-enquete")).rejects.toMatchObject({ status: 422 });
+    await expect(depot.activer("mon-enquete", sauve.revision)).rejects.toMatchObject({ status: 422 });
     expect((await readdir(join(base, "enquetes", "mon-enquete"))).filter((nom) => nom.endsWith(".tmp"))).toEqual([]);
   });
 
   test("duplique Hélène et copie ses images dans le dossier de la nouvelle enquête", async () => {
     const { depot } = await depotTemporaire();
-    const { enquete } = await depot.creer({ id: "ma-copie", sourceId: "helene" });
+    const { enquete, revision } = await depot.creer({ id: "ma-copie", sourceId: "helene" });
     expect(enquete.statut).toBe("brouillon");
     expect(enquete.personnage.id).toBe("laurent");
     expect(enquete.zones.N.illustration).toBe("/images/enquetes/ma-copie/nord.jpeg");
@@ -39,15 +39,15 @@ describe("dépôt local d'enquêtes", () => {
     expect(await depot.lister()).toEqual(expect.arrayContaining([expect.objectContaining({ id: "helene", statut: "prete" })]));
     const introduction = (await depot.lire("helene")).enquete.intro;
     expect((await depot.lister()).find((item) => item.id === "helene").intro).toBe(introduction);
-    expect((await depot.activer("ma-copie")).enquete.statut).toBe("prete");
+    expect((await depot.activer("ma-copie", revision)).enquete.statut).toBe("prete");
     await expect(depot.enregistrer("helene", enquete)).rejects.toMatchObject({ status: 403 });
   });
 
   test("duplique un brouillon encore dépourvu de personnage", async () => {
     const { depot } = await depotTemporaire();
-    const source = (await depot.creer({ id: "source" })).enquete;
+    const { enquete: source, revision } = await depot.creer({ id: "source" });
     const { personnage, ...incomplet } = source;
-    await depot.enregistrer("source", incomplet);
+    await depot.enregistrer("source", incomplet, revision);
     const { enquete } = await depot.creer({ id: "copie", sourceId: "source" });
     expect(enquete.personnage.id).toBe("laurent");
     expect(enquete.id).toBe("copie");
@@ -56,11 +56,11 @@ describe("dépôt local d'enquêtes", () => {
 
   test("active une enquête textuelle sans portraits ni illustrations", async () => {
     const { depot } = await depotTemporaire();
-    const { enquete } = await depot.creer({ id: "sans_art", sourceId: "helene" });
+    const { enquete, revision } = await depot.creer({ id: "sans_art", sourceId: "helene" });
     enquete.personnage.portraits = { neutre: "", mefiant: "", irrite: "", inquiet: "" };
     for (const zone of Object.values(enquete.zones)) zone.illustration = "";
-    await depot.enregistrer("sans_art", enquete);
-    expect((await depot.activer("sans_art")).enquete.statut).toBe("prete");
+    const sauve = await depot.enregistrer("sans_art", enquete, revision);
+    expect((await depot.activer("sans_art", sauve.revision)).enquete.statut).toBe("prete");
     expect((await depot.lire("sans_art")).enquete.zones.N.illustration).toBe("");
   });
 
@@ -78,38 +78,38 @@ describe("dépôt local d'enquêtes", () => {
 
   test("force le statut brouillon et refuse un JSON exécutable ou trop grand", async () => {
     const { base, depot } = await depotTemporaire();
-    const { enquete } = await depot.creer({ id: "brouillon" });
-    const pret = await depot.enregistrer("brouillon", { ...enquete, statut: "prete" });
+    const { enquete, revision } = await depot.creer({ id: "brouillon" });
+    const pret = await depot.enregistrer("brouillon", { ...enquete, statut: "prete" }, revision);
     expect(pret.enquete.statut).toBe("brouillon");
-    await expect(depot.enregistrer("brouillon", { ...enquete, titre: () => "invalide" }))
+    await expect(depot.enregistrer("brouillon", { ...enquete, titre: () => "invalide" }, pret.revision))
       .rejects.toMatchObject({ status: 400 });
-    await expect(depot.enregistrer("brouillon", { ...enquete, intro: "x".repeat(2_000_000) }))
+    await expect(depot.enregistrer("brouillon", { ...enquete, intro: "x".repeat(2_000_000) }, pret.revision))
       .rejects.toMatchObject({ status: 413 });
     expect(JSON.parse(await readFile(join(base, "enquetes", "brouillon", "scenario.json"), "utf8")).statut).toBe("brouillon");
   });
 
   test("accepte une vraie image PNG et bloque les clés JSON polluantes", async () => {
     const { base, depot } = await depotTemporaire();
-    const { enquete } = await depot.creer({ id: "images" });
+    const { enquete, revision } = await depot.creer({ id: "images" });
     const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]);
     expect(await depot.ajouterImage("images", { nom: "portrait.png", mime: "image/png", donnees: png }))
       .toBe("/images/enquetes/images/portrait.png");
     expect(await readFile(join(base, "images", "images", "portrait.png"))).toEqual(png);
     const contenu = JSON.parse('{"id":"images","schemaVersion":1,"statut":"brouillon","__proto__":{"admin":true}}');
-    await expect(depot.enregistrer("images", contenu)).rejects.toMatchObject({ status: 400 });
+    await expect(depot.enregistrer("images", contenu, revision)).rejects.toMatchObject({ status: 400 });
     expect((await depot.lire("images", { inclureBrouillons: true })).enquete).toEqual(enquete);
   });
 
   test("inclut les images absentes dans le diagnostic avant l'activation", async () => {
     const { depot } = await depotTemporaire();
-    const { enquete } = await depot.creer({ id: "sans-image", sourceId: "helene" });
+    const { enquete, revision } = await depot.creer({ id: "sans-image", sourceId: "helene" });
     enquete.zones.N.illustration = "/images/enquetes/sans-image/absente.png";
-    await depot.enregistrer("sans-image", enquete);
+    const sauve = await depot.enregistrer("sans-image", enquete, revision);
     const diagnostic = await depot.verifier("sans-image");
     expect(diagnostic.erreurs).toEqual(expect.arrayContaining([
       expect.objectContaining({ path: "images" }),
     ]));
-    await expect(depot.activer("sans-image")).rejects.toMatchObject({ status: 422 });
+    await expect(depot.activer("sans-image", sauve.revision)).rejects.toMatchObject({ status: 422 });
   });
 });
 
@@ -123,4 +123,11 @@ test("une seule écriture concurrente par révision, activation comprise", async
   await expect(depot.activer("conflit", revision)).rejects.toMatchObject({ status: 409 });
   const active = await depot.activer("conflit", resultats[0].value.revision);
   expect(active.enquete.titre).toBe("A");
+});
+
+test("le dépôt refuse les écritures sans révision, même hors HTTP", async () => {
+  const { depot } = await depotTemporaire();
+  const { enquete } = await depot.creer({ id: "version", modele: "initiation" });
+  await expect(depot.enregistrer("version", enquete)).rejects.toMatchObject({ status: 428 });
+  await expect(depot.activer("version")).rejects.toMatchObject({ status: 428 });
 });

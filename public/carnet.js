@@ -1,3 +1,4 @@
+import { effacerCarnets, sansSauvegarde } from "./confidentialite.js";
 // Le carnet ne lit que ce que le joueur a déjà vu. Les notes ne quittent pas ce navigateur.
 const vierge = () => ({ texte: "", liens: [] });
 const local = "Notes et rapprochements conservés dans ce navigateur.";
@@ -41,6 +42,7 @@ export function brancherCarnet({ apiBase, obtenirVue, obtenirEtat, obtenirPistes
   const $ = id => document.getElementById(id);
   const dialogue = $("carnet");
   if (!dialogue) return;
+  const prive = sansSauvegarde();
   const notes = $("notes"), statut = $("etat-notes");
   const premier = $("indice-a"), second = $("indice-b");
   const cleCourante = () => JSON.stringify(["carnet-v1", apiBase, obtenirVue()?.revision ?? "locale"]);
@@ -48,6 +50,7 @@ export function brancherCarnet({ apiBase, obtenirVue, obtenirEtat, obtenirPistes
 
   function enregistrer(suite) {
     donnees = suite;
+    if (prive) return;
     try {
       localStorage.setItem(cle, JSON.stringify(donnees));
       if (statut.textContent !== local) statut.textContent = local;
@@ -90,17 +93,20 @@ export function brancherCarnet({ apiBase, obtenirVue, obtenirEtat, obtenirPistes
   notes.addEventListener("input", () => enregistrer({ ...donnees, texte: notes.value }));
 
   function effacer() {
+    try {
+      if (!prive) effacerCarnets(apiBase);
+    } catch {
+      statut.textContent = "Effacement incomplet. Vérifiez le stockage du navigateur.";
+      return;
+    }
     donnees = vierge();
     notes.value = "";
     afficherLiens();
-    try {
-      localStorage.removeItem(cleCourante());
-      statut.textContent = "Notes et rapprochements effacés.";
-    } catch { statut.textContent = "Impossible de vérifier l’effacement dans le navigateur."; }
+    statut.textContent = "Notes et rapprochements effacés.";
   }
   window.addEventListener("enquete:recommencer", effacer);
   $("effacer-notes").addEventListener("click", () => {
-    if (window.confirm("Effacer vos notes et rapprochements pour cette enquête ?")) effacer();
+    if (window.confirm(prive ? "Effacer les notes de cet onglet ?" : "Effacer les notes et rapprochements de toutes les versions de cette enquête ?")) effacer();
   });
   $("fermer-carnet").addEventListener("click", () => dialogue.close());
   $("btn-carnet").addEventListener("click", () => {
@@ -117,8 +123,8 @@ export function brancherCarnet({ apiBase, obtenirVue, obtenirEtat, obtenirPistes
     if (noms.size > 1) second.selectedIndex = 1;
     if (cle !== cleCourante()) {
       cle = cleCourante();
-      statut.textContent = local;
-      try { donnees = lire(cle); }
+      statut.textContent = prive ? "Notes conservées dans cet onglet uniquement." : local;
+      try { donnees = prive ? vierge() : lire(cle); }
       catch { donnees = vierge(); statut.textContent = temporaire; }
     }
     notes.value = donnees.texte;

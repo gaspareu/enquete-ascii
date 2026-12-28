@@ -13,7 +13,8 @@ Vitest (tests). Dialogue via `@anthropic-ai/sdk` (modèle Sonnet 5.5 par défaut
 | Commande | Usage |
 |---|---|
 | `npm install` | Installer les dépendances |
-| `npm start` | Lancer le serveur → http://localhost:3000 (nécessite `.env`) |
+| `npm start` | Lancer le serveur → http://127.0.0.1:3000 (nécessite `.env`) |
+| `npm run editor` | Jeu et atelier local sur deux ports distincts, accès auteur protégé par `MOT_DE_PASSE_ATELIER` |
 | `npm test` | Lancer la suite Vitest |
 | `npm run coverage` | Tests + rapport de couverture (seuils appliqués) |
 | `npm run test:watch` | Tests en mode watch |
@@ -54,7 +55,7 @@ les entrées et authentifie les reçus et la mémoire. `orchestrateur.js` fourni
 une projection locale à l’agent de scène, arbitre sa décision via les capacités,
 puis diffuse les résultats signés en SSE. Le dialogue reçoit le seul canal du
 personnage et ses connaissances débloquées. Les anciennes routes restent
-compatibles. Le serveur conserve sa clé en mémoire ; chaque requête porte la
+compatibles. La clé persistante vient de `CLE_PROGRESSION` ou du fichier privé `.cle-progression`. Chaque requête porte la
 chaîne de reçus et le jeton authentifié, sans flags fournis par le navigateur.
 
 **Mécanique des flags (anti-triche)** : le client conserve des *reçus signés*
@@ -125,7 +126,10 @@ publiques sans sélectionner de zone ni effectuer de fouille.
 
 Le cadrage et les lots sont décrits dans `docs/plan-atelier-web.md` et `BACKLOG.md`
 (W-01 à W-18). L’atelier reste local tant que les contrôles hébergés ne sont pas
-implémentés ; ne pas retirer la protection localhost pour le rendre public.
+implémentés. Conserver la boucle locale et la protection HTTP de tout le serveur
+auteur (port 3001 par défaut). Le serveur joueur (port 3000) ne sert que les
+enquêtes prêtes et leurs images référencées. Les écritures et activations
+doivent préciser la dernière révision via `X-Editor-Revision`.
 `server/modele-initiation.js` construit un exemple privé, copié par le dépôt lors
 de la création avec `modele: "initiation"`. `editeur/guide-auteur.js` ne fait que
 naviguer entre les formulaires ; il n’accorde aucun droit de jeu.

@@ -95,3 +95,25 @@ test("l’effacement manuel exige une confirmation et préserve le journal", () 
     expect($("#declarations").textContent).toBe("Je suis sortie.");
   } finally { confirmer.mockRestore(); }
 });
+
+test("effacer le carnet couvre les anciennes révisions de cette enquête uniquement", () => {
+  monter(); noter("ancienne");
+  const autre = JSON.stringify(["carnet-v1","/api/autre","a"]);
+  localStorage.setItem(autre, "autre enquête");
+  vue = { ...vue, revision:"b" }; monter(); noter("récente");
+  window.dispatchEvent(new Event("enquete:recommencer"));
+  expect(localStorage.length).toBe(1);
+  expect(localStorage.getItem(autre)).toBe("autre enquête");
+});
+
+test("la partie privée ne reprend ni ne modifie les notes persistantes", () => {
+  history.replaceState({}, "", "/?prive=1");
+  try {
+    const cle = JSON.stringify(["carnet-v1","/api/exemple","a"]);
+    localStorage.setItem(cle, JSON.stringify({ texte:"persistante" }));
+    monter();
+    expect($("#notes").value).toBe("");
+    noter("temporaire");
+    expect(JSON.parse(localStorage.getItem(cle)).texte).toBe("persistante");
+  } finally { history.replaceState({}, "", "/"); }
+});

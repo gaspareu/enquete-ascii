@@ -1,3 +1,4 @@
+import { effacerCarnets, retirerEtVerifier, sansSauvegarde } from "./confidentialite.js";
 // Le journal est une copie de lecture. Seuls les reçus et la mémoire vérifiés
 // par le serveur peuvent rétablir les objets et les droits du joueur.
 import { remplacerEtatPublic } from "./state.js";
@@ -11,6 +12,8 @@ function tourLisible(tour) {
 
 export function creerReprise({ apiBase, didascalies, reperesTours, signaler }) {
   const cle = "enquete:v1:" + apiBase;
+  const prive = sansSauvegarde();
+  let afficherErreur;
   let revision, alerte = false, actif = false;
 
   function avertir() {
@@ -33,7 +36,7 @@ export function creerReprise({ apiBase, didascalies, reperesTours, signaler }) {
   }
 
   async function restaurer(vue, initial) {
-    if (vue.orchestration !== "scenes" || !vue.revision) return;
+    if (prive || vue.orchestration !== "scenes" || !vue.revision) return;
     revision = vue.revision;
     actif = true;
     let brut;
@@ -71,16 +74,32 @@ export function creerReprise({ apiBase, didascalies, reperesTours, signaler }) {
   }
 
   function recommencer() {
+    if (!prive) {
+      try {
+        effacerCarnets(apiBase);
+        retirerEtVerifier(cle);
+      } catch {
+        afficherErreur();
+        return;
+      }
+    }
     actif = false;
-    try { localStorage.removeItem(cle); }
-    catch { avertir(); }
-    window.dispatchEvent(new Event("enquete:recommencer"));
     location.reload();
   }
   async function initialiser(vue, etat, { elAccuser, bouton, ouvrirModale, fermerModale }) {
+    afficherErreur = () => ouvrirModale("Effacement incomplet. Vérifiez le stockage du navigateur.", [
+      ["Réessayer", recommencer], ["Fermer", fermerModale],
+    ]);
+    if (prive) {
+      signaler("Partie sans sauvegarde. Le journal et les notes restent dans cet onglet.");
+      elAccuser.after(bouton("Recommencer", () => ouvrirModale("Abandonner cette partie sans sauvegarde ?", [
+        ["Annuler", fermerModale], ["Recommencer", recommencer],
+      ])));
+      return;
+    }
     try {
       const partie = await restaurer(vue, etat);
-      if (actif) elAccuser.after(bouton("Recommencer", () => ouvrirModale("Effacer la partie enregistrée sur ce navigateur ?", [
+      if (actif) elAccuser.after(bouton("Recommencer", () => ouvrirModale("Effacer la partie et les notes de toutes les versions de cette enquête sur ce navigateur ?", [
         ["Annuler", fermerModale], ["Effacer et recommencer", recommencer],
       ])));
       return partie;

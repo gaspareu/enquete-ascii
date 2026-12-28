@@ -278,7 +278,8 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
 
   async function lireRevision(id, attendue) {
     const actuelle = await lireFichier(id);
-    if (attendue !== undefined && revision(actuelle) !== attendue) {
+    if (typeof attendue !== "string" || !attendue.trim()) throw erreur(428, "Révision requise.");
+    if (revision(actuelle) !== attendue) {
       throw erreur(409, "Une autre version existe. Copiez vos modifications avant de rouvrir l’enquête.");
     }
     return actuelle;

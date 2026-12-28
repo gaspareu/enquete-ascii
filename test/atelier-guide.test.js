@@ -18,7 +18,7 @@ async function ouvrir(statut = "brouillon", erreur = 0) {
   const envois = [];
   vi.stubGlobal("fetch", vi.fn(async (url, opts) => {
     const rep = (contenu, status = 200) => ({ status, ok: status < 400, json: async () => contenu });
-    if (url.endsWith("/session")) return rep({ jeton:"jeton" });
+    if (url.endsWith("/session")) return rep({ jeton:"jeton", origineJeu:"http://127.0.0.1:3500" });
     if (url.endsWith("/enquetes")) return rep({ enquetes:[enquete] });
     if (opts.method === "PUT") {
       envois.push(opts);
@@ -81,7 +81,7 @@ test.each([[409, "Conflit"], [401, "Session"], [503, "Échec"]])("une erreur %i 
 test("un lien local de jeu sans jeton et aucune dépublication automatique", async () => {
   const envois = await ouvrir("prete");
   onglet("tester");
-  expect(document.querySelector('a[href="/jouer/quai"]').href).toBe(location.origin + "/jouer/quai");
+  expect(document.querySelector('a[href="http://127.0.0.1:3500/jouer/quai"]').href).toBe("http://127.0.0.1:3500/jouer/quai");
   onglet("cadre");
   saisir(document.querySelector("#champ-titre"), "Titre modifié"); await attendre();
   expect(envois).toHaveLength(0);
