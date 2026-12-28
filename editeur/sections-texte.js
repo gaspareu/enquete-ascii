@@ -93,7 +93,7 @@ function diagnostic(item, type) {
   return bloc;
 }
 
-export function rendreTester(enquete, resultats, sale, revision) {
+export function rendreTester(enquete, resultats, sale, revision, origineJeu) {
   const principal = element("section", "", "panneau");
   principal.append(titre("Vérifier et tester"), zoneAide("Enregistrez, puis vérifiez la structure. L’aperçu démarre une partie avec la révision enregistrée du brouillon."));
   const actions = element("div", "", "actions");
@@ -104,12 +104,12 @@ export function rendreTester(enquete, resultats, sale, revision) {
   activer.disabled = sale || !revision || !resultats || resultats.erreurs?.length > 0;
   actions.append(verifier, apercu, activer);
   principal.append(actions);
-  if (!sale && enquete.statut === "prete") {
+  if (!sale && enquete.statut === "prete" && origineJeu) {
     const lien = element("a", "Ouvrir la partie sur cet ordinateur");
-    lien.href = "/jouer/" + encodeURIComponent(enquete.id);
+    lien.href = origineJeu + "/jouer/" + encodeURIComponent(enquete.id);
     lien.target = "_blank";
-    lien.rel = "noopener";
-    principal.append(lien, zoneAide("Copiez ce lien pour jouer sur le même ordinateur tant que le serveur fonctionne."));
+    lien.rel = "noopener noreferrer";
+    principal.append(lien, zoneAide("Lien du serveur de jeu local. Sur un poste partagé, ouvrez-le dans un autre profil de navigateur."));
   }
   if (sale) principal.append(element("p", "Des modifications doivent être enregistrées avant le test.", "meta"));
   if (!resultats) {

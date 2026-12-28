@@ -146,7 +146,7 @@ function rendreAtelier() {
     case "progression": section = rendreProgression(enquete, etat.modeGraphe); break;
     case "dialogue": section = rendreDialogue(enquete); break;
     case "debrief": section = rendreDebrief(enquete); break;
-    case "tester": section = rendreTester(enquete, etat.resultats, etat.sale, etat.revision); break;
+    case "tester": section = rendreTester(enquete, etat.resultats, etat.sale, etat.revision, etat.origineJeu); break;
     default: section = rendreCadre(enquete);
   }
   const contenu = element("div", "", `atelier${section.lateral ? "" : " sans-liste"}`);
@@ -381,5 +381,6 @@ window.addEventListener("beforeunload", (event) => {
 actionAsynchrone(async () => {
   const session = await api("/api/editeur/session");
   definirJeton(session.jeton);
+  etat.origineJeu = session.origineJeu;
   await chargerCatalogue();
 });

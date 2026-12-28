@@ -56,15 +56,27 @@ cp .env.example .env
 npm start
 ```
 
-Ouvrez ensuite <http://localhost:3000> pour choisir une enquête prête.
+Ouvrez ensuite <http://127.0.0.1:3000> pour choisir une enquête prête. Le jeu écoute uniquement sur la boucle locale.
 
 ### Créer une enquête localement
+
+Dans `.env`, définissez `MOT_DE_PASSE_ATELIER` avec un mot de passe unique
+d’au moins 16 caractères. Gardez cette valeur hors de Git. Arrêtez d’abord
+`npm start` si le jeu tourne déjà. La commande suivante démarre les deux
+serveurs sur la boucle locale.
 
 ```bash
 npm run editor
 ```
 
-Ouvrez <http://127.0.0.1:3000/editeur/>. Créez un brouillon ou dupliquez
+Ouvrez <http://127.0.0.1:3001/editeur/> et saisissez le nom d’utilisateur
+`auteur` et le mot de passe configuré. L’atelier et ses aperçus utilisent
+`PORT_ATELIER` (3001). Le lien destiné aux joueurs utilise `PORT` (3000).
+Choisissez deux ports distincts. Ne publiez pas ces serveurs sur Internet.
+Le navigateur peut retenir les identifiants HTTP. Sur un ordinateur partagé,
+utilisez des profils distincts et fermez la session auteur avant de céder le poste.
+
+Créez un brouillon ou dupliquez
 l'exemple d'Hélène. Pour commencer, choisissez **Une enquête courte à personnaliser** :
 le modèle « Le médaillon disparu » contient un personnage, deux indices et une
 révélation qui exige de les avoir examinés tous les deux. Sa création ne fait
@@ -93,6 +105,12 @@ images importées sous `public/images/enquetes/<id>/`. L'API d'écriture n'exist
 que dans le mode éditeur lié à `127.0.0.1`. Les brouillons et les secrets ne
 sont pas servis dans le catalogue public. Une partie de prévisualisation utilise
 la révision enregistrée : après une modification, relancez une nouvelle partie.
+Pour enregistrer ou activer une enquête via l’API, envoyez la dernière révision
+dans `X-Editor-Revision`. Une révision manquante entraîne une réponse HTTP 428,
+une révision périmée une réponse 409. Conservez vos modifications avant de
+rouvrir le projet. Un retour en brouillon retire la partie et ses images du
+serveur joueur. Les copies déjà téléchargées restent sur les appareils.
+
 Le [format des enquêtes](docs/FORMAT-ENQUETE.md) explique chaque objet et le
 graphe de progression ; le [plan de l'atelier](docs/superpowers/plans/2026-09-17-editeur-local-enquetes.md)
 décrit les choix de cette première version.
@@ -288,3 +306,24 @@ n’est pas un chiffrement. Aucun gain de coût ou de latence n’est présumé.
 Le jeu reprend automatiquement la dernière partie dans le même navigateur pour la même version de l’enquête. Le journal des 500 dernières entrées est conservé en clair sur cet appareil. Sur un ordinateur partagé, utilisez **Recommencer** pour effacer votre partie. **Rejouer** après le verdict repart également de zéro. Gardez un seul onglet de jeu ouvert par enquête.
 
 Au premier démarrage, le serveur crée une clé privée dans `.cle-progression`, hors du dossier public. En environnement partagé ou sans disque persistant, définissez `CLE_PROGRESSION` avec 32 octets aléatoires encodés en 64 caractères hexadécimaux. Utilisez la même valeur sur les instances d’un environnement et conservez-la dans un gestionnaire de secrets. Changer cette clé invalide les parties enregistrées. Le [plan de reprise](docs/priorite-2.md) détaille les limites.
+
+
+### Confidentialité sur un ordinateur partagé
+
+Avant de sélectionner une enquête, cochez **Jouer sans lire ni enregistrer**
+pour lancer une partie avec `?prive=1`. Cette partie ne lit ni ne remplace le
+journal et le carnet persistants. Les échanges nécessaires au jeu continuent
+de transiter par le serveur et les services IA configurés. Fermez l’onglet
+à la fin de la partie.
+
+En mode normal, fermez les autres onglets de jeu avant d’utiliser **Recommencer**.
+L’effacement concerne la partie et les notes de toutes les révisions de cette
+enquête dans ce profil et sur cette origine. En cas d’échec, vérifiez les
+permissions de stockage puis réessayez. Les données d’une autre adresse
+(par exemple `localhost` au lieu de `127.0.0.1`) restent séparées.
+Les anciens reçus de la route historique `/api` sans révision nécessitent
+une nouvelle partie. Les enquêtes nommées conservent leur mécanisme de reprise.
+
+La CI exécute `npm audit --include=dev --audit-level=low` après installation.
+Toute alerte npm, y compris dans les outils de test, ou une indisponibilité
+du service d’audit fait échouer le contrôle.

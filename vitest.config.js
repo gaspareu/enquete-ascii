@@ -27,6 +27,7 @@ export default defineConfig({
         "public/journal-dom.js",
         "public/flux-chat.js",
         "public/reprise.js",
+        "public/confidentialite.js",
         "public/scene-dom.js",
         "public/journal-scroll.js",
         "public/saisie-chat.js",

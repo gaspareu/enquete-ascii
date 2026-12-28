@@ -15,10 +15,10 @@ async function preparer() {
   const base = await mkdtemp(join(tmpdir(), "premiere-enquete-"));
   dossiers.push(base);
   const depot = creerDepotEnquetes({ racine: join(base, "enquetes"), imagesDir: join(base, "images") });
-  const app = creerApplication({ mode: "editeur", depotEnquetes: depot, jetonEditeur: "jeton-test", secret: "secret-recette" });
+  const app = creerApplication({ mode: "editeur", motDePasseAtelier: "phrase-locale-de-test", depotEnquetes: depot, jetonEditeur: "jeton-test", secret: "secret-recette" });
   return { base, depot, app };
 }
-const creer = (app, corps) => request(app).post("/api/editeur/enquetes")
+const creer = (app, corps) => request.agent(app).auth("auteur", "phrase-locale-de-test").post("/api/editeur/enquetes")
   .set("X-Editor-Token", "jeton-test").send(corps);
 
 afterEach(async () => {
@@ -36,12 +36,12 @@ describe("première enquête guidée", () => {
     expect(validerEnquete(enquete).erreurs).toEqual([]);
     expect(enquete.solution.preuvesRequises).toHaveLength(2);
     expect(Object.keys(enquete.objets)).toHaveLength(2);
-    expect((await request(app).get("/api/enquetes")).body.enquetes.map(({ id }) => id)).not.toContain("premiere");
-    expect((await request(app).get("/jouer/premiere")).status).toBe(200);
-    expect((await request(app).get("/server/modele-initiation.js")).status).toBe(404);
+    expect((await request.agent(app).auth("auteur", "phrase-locale-de-test").get("/api/enquetes")).body.enquetes.map(({ id }) => id)).not.toContain("premiere");
+    expect((await request.agent(app).auth("auteur", "phrase-locale-de-test").get("/jouer/premiere")).status).toBe(200);
+    expect((await request.agent(app).auth("auteur", "phrase-locale-de-test").get("/server/modele-initiation.js")).status).toBe(404);
     const modifie = { ...enquete, titre: "Mon histoire" };
-    const sauvegarde = await request(app).put("/api/editeur/enquetes/premiere")
-      .set("X-Editor-Token", "jeton-test").send(modifie);
+    const sauvegarde = await request.agent(app).auth("auteur", "phrase-locale-de-test").put("/api/editeur/enquetes/premiere")
+      .set("X-Editor-Token", "jeton-test").set("X-Editor-Revision", reponse.body.revision).send(modifie);
     expect(sauvegarde.status).toBe(200);
     expect(sauvegarde.body.revision).not.toBe(reponse.body.revision);
     const autre = await creer(app, { id: "seconde", modele: "initiation" });
@@ -50,7 +50,7 @@ describe("première enquête guidée", () => {
 
     const jeu = creerApplication({ depotEnquetes: depot });
     expect((await request(jeu).get("/jouer/premiere")).status).toBe(404);
-    await depot.activer("premiere");
+    await depot.activer("premiere", sauvegarde.body.revision);
     const publique = await request(jeu).get("/api/enquetes/premiere/scenario");
     expect(publique.status).toBe(200);
     for (const secret of ["objets", "solution", "connaissances", "declencheurs", "preconditions"]) {
@@ -72,9 +72,9 @@ describe("première enquête guidée", () => {
   test("préserve le brouillon vide et interdit le modèle sans session ou depuis une autre origine", async () => {
     const { app } = await preparer();
     expect((await creer(app, { id: "vide" })).body.enquete.objets).toEqual({});
-    expect((await request(app).post("/api/editeur/enquetes")
+    expect((await request.agent(app).auth("auteur", "phrase-locale-de-test").post("/api/editeur/enquetes")
       .send({ id: "sans_session", modele: "initiation" })).status).toBe(403);
-    expect((await request(app).post("/api/editeur/enquetes").set("Origin", "https://exterieur.test")
+    expect((await request.agent(app).auth("auteur", "phrase-locale-de-test").post("/api/editeur/enquetes").set("Origin", "https://exterieur.test")
       .set("X-Editor-Token", "jeton-test").send({ id: "exterieur", modele: "initiation" })).status).toBe(403);
   });
 
@@ -91,7 +91,7 @@ describe("première enquête guidée", () => {
       let recus = [];
       for (const [index, examen] of ordre.entries()) {
         for (const intention of [{ action: "fouiller", cible: examen.contexte.id }, { action: examen.type, cible: examen.cible }]) {
-          const resultat = await request(app).post("/api/enquetes/indices/interagir")
+          const resultat = await request.agent(app).auth("auteur", "phrase-locale-de-test").post("/api/enquetes/indices/interagir")
             .send({ contexte: examen.contexte, intention, recus });
           expect(resultat.status).toBe(200);
           expect(JSON.stringify(resultat.body)).not.toContain(revelation);

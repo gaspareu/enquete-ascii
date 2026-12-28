@@ -8,6 +8,11 @@ async function chargerEnquetes() {
     const donnees = await reponse.json();
     const enquetes = Array.isArray(donnees.enquetes) ? donnees.enquetes : [];
     liste.replaceChildren();
+    const prive = document.getElementById("sans-sauvegarde");
+    const actualiser = () => {
+      for (const lien of liste.querySelectorAll("a")) lien.search = prive.checked ? "?prive=1" : "";
+    };
+    prive.addEventListener("change", actualiser);
     for (const enquete of enquetes) {
       if (typeof enquete.id !== "string" || typeof enquete.titre !== "string") continue;
       const item = document.createElement("li");
@@ -21,6 +26,7 @@ async function chargerEnquetes() {
       item.appendChild(lien);
       liste.appendChild(item);
     }
+    actualiser();
     statut.textContent = liste.childElementCount === 0
       ? "Aucune enquête prête pour le moment."
       : `${liste.childElementCount} enquête${liste.childElementCount > 1 ? "s" : ""} disponible${liste.childElementCount > 1 ? "s" : ""}.`;

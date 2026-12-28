@@ -112,3 +112,11 @@ test("transmet la révision du brouillon pour la sauvegarde et l’activation", 
   await request(app).post("/api/editeur/enquetes/nouvelle/activation").set(entetes).send({}).expect(200);
   expect(depot.activer).toHaveBeenCalledWith("nouvelle", "r123");
 });
+
+test("les écritures sans révision sont refusées avant le dépôt", async () => {
+  const { app, depot } = construireApp();
+  await request(app).put("/api/editeur/enquetes/nouvelle").set("X-Editor-Token", JETON).send({}).expect(428);
+  await request(app).post("/api/editeur/enquetes/nouvelle/activation").set("X-Editor-Token", JETON).send({}).expect(428);
+  expect(depot.enregistrer).not.toHaveBeenCalled();
+  expect(depot.activer).not.toHaveBeenCalled();
+});

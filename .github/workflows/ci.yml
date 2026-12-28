@@ -19,6 +19,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Vérifier les dépendances de production et de test
+        run: npm audit --include=dev --audit-level=low
       # Lance la suite Vitest + le rapport de couverture (seuils appliqués :
       # le job échoue si la couverture passe sous les seuils de vitest.config.js).
       - run: npm run coverage
