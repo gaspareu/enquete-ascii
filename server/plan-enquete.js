@@ -1,5 +1,12 @@
 // Adaptation privée du JSON. La validité du plan ne garantit pas la jouabilité.
-import { DIRECTIONS, ID_SUR, VERSION_SCHEMA, estFormatHistorique } from "./enquetes-schema.js";
+export const VERSION_SCHEMA = 1;
+export const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+export const ID_SUR = /^[a-z][a-z0-9_-]{0,63}$/;
+
+export function estFormatHistorique(enquete) {
+  return enquete?.schemaVersion === VERSION_SCHEMA &&
+    !Object.hasOwn(enquete, "plan") && !Object.hasOwn(enquete, "personnages");
+}
 
 export const VERSION_PLAN = 2;
 const MAX_AXE = 64;
@@ -87,14 +94,21 @@ function verifierPlacements({ plan, personnages, zones }, complet) {
   }
 }
 
-export function normaliserPlan(source) {
+export function planPublic({ colonnes, lignes, placements }) {
+  return {
+    colonnes, lignes,
+    placements: placements.map(({ type, reference, x, y }) => ({ type, reference, x, y })),
+  };
+}
+
+export function normaliserPlan(source, { exigerComplet = false } = {}) {
   const enquete = source?.schemaVersion === VERSION_SCHEMA ? adapterHistorique(source) : source;
   if (enquete?.schemaVersion !== VERSION_PLAN) throw new TypeError("Version de schéma inconnue.");
   if (Object.hasOwn(enquete, "personnage")) throw new TypeError("Champ personnage interdit en schéma 2.");
   verifierEntites(enquete.personnages, "personnage");
   verifierEntites(enquete.zones, "zone");
   if (!["brouillon", "prete"].includes(enquete.statut)) throw new TypeError("Statut inconnu.");
-  const complet = enquete.statut === "prete";
+  const complet = exigerComplet || enquete.statut === "prete";
   const nombre = Object.keys(enquete.personnages).length;
   if (nombre > 1 || (complet && nombre !== 1)) throw new TypeError("Un seul personnage attendu.");
   verifierPlacements(enquete, complet);

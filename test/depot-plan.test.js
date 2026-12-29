@@ -42,13 +42,14 @@ test.each(["prete", "brouillon"])("isole un fichier 2 (%s) de tous les consommat
   expect(lecture.enquete).toEqual(source);
   for (const inclureBrouillons of [true, false]) {
     expect((await depot.lister({ inclureBrouillons })).map(e => e.id)).not.toContain("musee");
-    await expect(depot.lire("musee", { inclureBrouillons })).rejects.toMatchObject({ status: 400 });
   }
+  await expect(depot.lire("musee", { inclureBrouillons: true })).rejects.toMatchObject({ status: 400 });
+  if (statut === "brouillon") await expect(depot.lire("musee")).rejects.toMatchObject({ status: 404 });
   await expect(depot.enregistrer("musee", enquete, lecture.revision)).rejects.toMatchObject({ status: 400 });
   await expect(depot.activer("musee", lecture.revision)).rejects.toMatchObject({ status: 400 });
   await expect(depot.creer({ id: "copie", sourceId: "musee" })).rejects.toMatchObject({ status: 400 });
   await request(jeu).get("/jouer/musee").expect(404);
-  await request(jeu).get("/api/enquetes/musee/scenario").expect(404);
+  await request(jeu).get("/api/enquetes/musee/scenario").expect(statut === "prete" ? 200 : 404);
   const atelier = creerApplication({ mode: "editeur", depotEnquetes: depot, motDePasseAtelier: "phrase-locale-de-test" });
   await request(atelier).get("/jouer/musee").auth("auteur", "phrase-locale-de-test").expect(404);
   expect(await readFile(fichier, "utf8")).toBe(original);

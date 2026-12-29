@@ -141,7 +141,7 @@ type Debrief = {
 };
 ```
 
-### Schéma 2 du plan, en lecture privée
+### Schéma 2 du plan et API du jeu
 
 Le schéma 1 décrit la grille fixe du jeu et de l’atelier actuels. Le schéma 2
 introduit un plan explicite. Une extension facultative du schéma 1 aurait permis
@@ -200,29 +200,52 @@ La zone vide reste une entité à part entière. Les 22 autres cases restent lib
 | Opération du dépôt | Schéma 1 | Schéma 2 |
 | --- | --- | --- |
 | `lirePlan(id)`, serveur uniquement, brouillons inclus | Adaptation en mémoire vers 2 | Lecture et contrôle structurel |
-| `lire`, catalogues, duplication, diagnostic de jouabilité et images | Fonctionnement historique | Refus ou exclusion des listes |
-| Création, sauvegarde et activation dans l’atelier | Disponibles selon les contrôles habituels | Indisponibles |
-| Aperçu, lancement et API joueur | Disponibles selon les contrôles habituels | Indisponibles, même avec `statut: "prete"` |
+| `lire(id)` pour le jeu, API par identifiant et images référencées | Enquêtes prêtes et valides | Enquêtes prêtes et valides |
+| `lire(id, { inclureBrouillons: true })`, duplication, diagnostic et écritures de l’atelier | Disponibles selon les contrôles habituels | Indisponibles |
+| Catalogues, aperçu et lancement HTML `/jouer/:id` | Disponibles selon les contrôles habituels | Indisponibles avant adaptation du rendu |
 
-`lirePlan` renvoie `{ enquete, revision }` sans écrire sur disque. La révision
-est celle du JSON source canonique avant conversion. Elle reste indépendante
-de la version de format et des données de progression du joueur. Aucun retour
-automatique vers le schéma 1 n’est prévu.
+`lirePlan` et `lire` renvoient `{ enquete, revision }` sans écrire sur disque.
+La révision porte sur le JSON source canonique avant adaptation. Les reçus
+et la mémoire de conversation restent liés à cette révision. Modifier les
+coordonnées ou le nom affiché conserve les identifiants de scène et les liens
+du récit, mais la nouvelle révision exige une nouvelle partie.
 
-**Suite du chantier.** Le lot 2 devra vérifier les contenus, les références
-narratives et les médias avant d’ouvrir la vue publique. La recherche des
-actions atteignables dans `enquetes-schema.js` parcourt encore les directions.
-Les scènes, la mémoire et les hooks doivent suivre les clés stables. La projection
-publique et le service des images devront lire les portraits dans la collection.
-L’atelier devra adapter ses diagnostics, son état, sa génération d’objets et ses
-formulaires, puis le jeu et l’aperçu devront rendre les cases libres.
+`validerEnquete(source)` contrôle le plan complet, y compris pour un brouillon
+destiné à être publié. Avec `{ complete: false }`, le contrôle structurel
+autorise les placements manquants d’un brouillon. Une enquête prête doit
+toujours placer toutes ses entités. Le dépôt vérifie aussi la disponibilité
+des images avant de servir le jeu.
+
+En schéma 2, `preparerScenario` extrait une fiche interne `personnage` avec
+l’identifiant issu de la clé de `personnages`. Le moteur conserve
+`schemaVersion: 2` et accède à chaque zone par sa référence. Cette vue
+interne ne doit jamais être enregistrée comme source. Une scène a pour clé
+`zone:bureau` ou `personnage:camille`. Les coordonnées ne participent ni aux
+événements tels que `fouiller:bureau`, ni aux adresses des hooks et mémoires.
+
+`GET /api/enquetes/:id/scenario` conserve le contrat historique et ajoute,
+uniquement pour le schéma 2, `plan` avec `colonnes`, `lignes` et `placements`.
+Chaque placement contient seulement `type`, `reference`, `x` et `y`. Le même
+plan public aide les agents à situer les zones. Pour rejoindre le bureau,
+envoyer par exemple à `POST /api/enquetes/:id/tour` le corps suivant.
+
+```json
+{
+  "contexte": { "type": "personnage", "id": "camille" },
+  "navigation": { "type": "zone", "id": "bureau" },
+  "recus": []
+}
+```
+
+Le lot 3 fera évoluer les outils auteur. Le lot 4 ouvrira les liens du
+catalogue après adaptation du jeu et de l’aperçu au plan public.
 Voir le [découpage des lots](plan-grille-personnalisable.md).
 
 ### Liens et règles entre objets
 
 | Champ | Relation et effet |
 | --- | --- |
-| `zones[direction].objetsCaches` | Référence les clés de `objets`. `fouiller` révèle leurs **noms** à l'interprète et au joueur, sans les examiner. |
+| `zones[reference].objetsCaches` | Référence les clés de `objets`. `fouiller` révèle leurs **noms** à l'interprète et au joueur, sans les examiner. |
 | `objets[id].observations` | Détails d’ambiance approuvés, alternés lors des examens répétés. Ils ne doivent contenir ni indice verrouillé ni fait inventé. |
 | `objets[id].limites` | Réponses prudentes facultatives, ajoutées lorsque l’angle de la question (`date`, `cause`, `identite`, etc.) ne peut pas être établi. |
 | `objets[id].ramassable` | Autorise `ramasser`, qui place l’objet dans le sac. Seul un objet du sac peut être `donner` au personnage. |

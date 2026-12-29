@@ -42,6 +42,7 @@ function narrationFouille(scenario, contexte, cibles) {
     .map((cible) => `• ${scenario.objets[cible].nom}`)
     .join("\n");
   const ambiance = zone.description ?? `Vous parcourez ${nomZone}.`;
+  if (!cibles.length) return ambiance;
   return `${ambiance}\nVous y découvrez :\n${trouvailles}`;
 }
 

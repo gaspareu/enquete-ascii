@@ -1,3 +1,4 @@
+import { planPublic } from "./plan-enquete.js";
 import { createHash } from "node:crypto";
 import { nombreExamens } from "./point-reprise.js";
 // Routes HTTP : le scénario complet, les reçus et l'autorisation restent côté
@@ -39,6 +40,7 @@ export function vuePublique(scenario) {
   for (const [id, zone] of Object.entries(scenario.zones)) zones[id] = vueZonePublique(zone);
   return {
     orchestration: "scenes",
+    ...(scenario.plan && { plan: planPublic(scenario.plan) }),
     titre: scenario.titre,
     intro: scenario.intro,
     personnage: {

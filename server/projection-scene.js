@@ -9,7 +9,7 @@ export function projectionScene(scenario, evenements, contexte) {
   const scene = scenePourContexte(scenario, contexte);
   if (!scene) throw new Error("Scène inconnue.");
   const complet = construireCatalogueInterprete(scenario, evenements, contexte);
-  const locaux = complet.objetsConnus.filter((objet) => objet.zoneId === contexte.id || complet.sac.includes(objet.id));
+  const locaux = complet.objetsConnus.filter((objet) => (contexte.type === "zone" && objet.zoneId === contexte.id) || complet.sac.includes(objet.id));
   const catalogue = { ...complet, zones: complet.zones.filter((zone) => contexte.type === "zone" && zone.id === contexte.id), objetsConnus: locaux };
   const vus = new Map();
   for (let index = 0; index < evenements.length; index += 1) {

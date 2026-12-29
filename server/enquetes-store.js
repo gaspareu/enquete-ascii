@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { copyFile, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ID_SUR, DIRECTIONS, VERSION_SCHEMA, estFormatHistorique, validerEnquete } from "./enquetes-schema.js";
+import { ID_SUR, DIRECTIONS, VERSION_SCHEMA, estFormatHistorique, preparerScenario, validerEnquete } from "./enquetes-schema.js";
 import { normaliserPlan } from "./plan-enquete.js";
 import { appliquerModeleInitiation } from "./modele-initiation.js";
 
@@ -131,7 +131,7 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     return enquete;
   }
 
-  // Jeu, aperçu et écritures restent sur le contrat historique, y compris
+  // Atelier, aperçu et écritures restent sur le contrat historique, y compris
   // pour les brouillons et les contrôles de révision avant remplacement.
   async function lireFichier(id) {
     const enquete = await lireSource(id);
@@ -176,13 +176,17 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
   }
 
   async function lire(id, { inclureBrouillons = false } = {}) {
-    const enquete = await lireFichier(id);
-    if (!inclureBrouillons && enquete.statut !== "prete") throw erreur(404, "Enquête introuvable.");
-    if (!inclureBrouillons) {
-      const { erreurs } = await diagnostiquer(enquete);
-      if (erreurs.length) throw erreur(404, "Enquête introuvable.");
+    if (inclureBrouillons) {
+      const enquete = await lireFichier(id);
+      return { enquete, revision: revision(enquete) };
     }
-    return { enquete, revision: revision(enquete) };
+    const source = await lireSource(id);
+    if (source.statut !== "prete") throw erreur(404, "Enquête introuvable.");
+    const { enquete, diagnostic } = preparerScenario(source);
+    if (diagnostic.erreurs.length || (await imagesDisponibles(enquete)).length) {
+      throw erreur(404, "Enquête introuvable.");
+    }
+    return { enquete, revision: revision(source) };
   }
 
   async function diagnostiquer(enquete) {
@@ -213,6 +217,8 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     for (const id of ids) {
       try {
         const { enquete, revision: empreinte } = await lire(id, { inclureBrouillons });
+        // Le catalogue ouvre le rendu 3 × 3, jusqu’au lot 4.
+        if (!estFormatHistorique(enquete)) continue;
         items.push({ id, titre: enquete.titre, intro: enquete.intro, statut: enquete.statut, revision: empreinte });
       } catch (cause) { if (![400, 404, 413].includes(cause.status)) throw cause; }
     }
