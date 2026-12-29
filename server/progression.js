@@ -92,6 +92,32 @@ function lireRecu(secret, recu, personnageId) {
   }
 }
 
+// Anciennes sauvegardes : tous les gestes sont des objets. Les nouveaux
+// points peuvent aussi référencer une zone par indice après authentification.
+function lireGestes(point, personnageId) {
+  const { gestes, zonesFouillees = [] } = point;
+  if (!Array.isArray(zonesFouillees) || zonesFouillees.length > 500 ||
+      !zonesFouillees.every(id => typeof id === "string" && id.length > 0 && id.length <= 64) ||
+      !Array.isArray(gestes) || !gestes.length || gestes.length > 512 + 2 * zonesFouillees.length) return null;
+  const resultat = [];
+  const visites = new Uint8Array(zonesFouillees.length);
+  let complets = 0;
+  for (const geste of gestes) {
+    if (Number.isInteger(geste)) {
+      if (geste < 0 || geste >= visites.length || visites[geste] >= 2) return null;
+      visites[geste]++;
+      const id = zonesFouillees[geste];
+      resultat.push({ type: "fouiller", cible: id, contexte: { type: "zone", id } });
+    } else {
+      complets++;
+      if (complets > 512 || !estEvenement(geste, personnageId) || geste.type === "point" ||
+          (geste.repetitions !== undefined && (!Number.isSafeInteger(geste.repetitions) || geste.repetitions < 1))) return null;
+      resultat.push(geste);
+    }
+  }
+  return resultat;
+}
+
 export function verifierRecus(secret, recus, { scenarioId, revision, personnageId = "laurent" } = {}) {
   if (!Array.isArray(recus) || recus.length > MAX_RECUS) return { ok: false };
   if ((scenarioId === undefined) !== (revision === undefined)) return { ok: false };
@@ -120,10 +146,10 @@ export function verifierRecus(secret, recus, { scenarioId, revision, personnageI
     const action = contenu.evenement;
     if (point !== (action.type === "point")) return { ok: false };
     if (point) {
-      if (index !== 0 || !Array.isArray(action.gestes) || !action.gestes.length || action.gestes.length > 512 ||
-          !action.gestes.every(e => estEvenement(e, personnageId) && e.type !== "point" &&
-            (e.repetitions === undefined || (Number.isSafeInteger(e.repetitions) && e.repetitions > 0)))) return { ok: false };
-      evenements.push(...action.gestes);
+      if (index !== 0) return { ok: false };
+      const gestes = lireGestes(action, personnageId);
+      if (!gestes) return { ok: false };
+      evenements.push(...gestes);
     } else {
       if (recu.length > MAX_TAILLE_RECU) return { ok: false };
       evenements.push(action);

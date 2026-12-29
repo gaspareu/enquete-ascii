@@ -80,6 +80,7 @@ async function noeudSur(chemin, type, absent = false) {
 
 async function ecrireAtomiquement(chemin, enquete) {
   const contenu = `${JSON.stringify(enquete, null, 2)}\n`;
+  if (Buffer.byteLength(contenu) > MAX_JSON) throw erreur(413, "Enquête trop volumineuse.");
   const provisoire = join(dirname(chemin), `.scenario-${randomUUID()}.tmp`);
   try {
     await writeFile(provisoire, contenu, { flag: "wx", mode: 0o600 });

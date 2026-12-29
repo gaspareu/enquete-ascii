@@ -10,11 +10,12 @@ function evenementPour(intention, contexte) {
   return { type: intention.action, cible: intention.cible, contexte };
 }
 
-function texteExamen(scenario, cible, flags) {
+export function texteExamen(scenario, cible, flags) {
   const objet = scenario.objets[cible];
   const flagExamen = scenario.declencheurs?.[`examiner:${cible}`];
   const revele = !flagExamen || flags.includes(flagExamen);
-  return revele ? objet.description : (objet.apercu ?? objet.description);
+  if (revele) return objet.description;
+  return objet.apercu?.trim() || "Il vous manque encore des indices pour comprendre cet objet.";
 }
 
 function signerEvenements(secret, verification, evenements) {

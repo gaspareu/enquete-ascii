@@ -131,3 +131,15 @@ test("le dépôt refuse les écritures sans révision, même hors HTTP", async (
   await expect(depot.enregistrer("version", enquete)).rejects.toMatchObject({ status: 428 });
   await expect(depot.activer("version")).rejects.toMatchObject({ status: 428 });
 });
+
+test("refuse avant remplacement un fichier dont l’indentation dépasse la limite en octets", async () => {
+  const { depot } = await depotTemporaire();
+  const original = await depot.creer({ id: "volume" });
+  const limite = 1_500_000;
+  const gros = { ...original.enquete, notes: "" };
+  const libre = limite - Buffer.byteLength(JSON.stringify(gros));
+  gros.notes = "é".repeat(Math.floor(libre / 2));
+  expect(Buffer.byteLength(JSON.stringify(gros))).toBeLessThanOrEqual(limite);
+  await expect(depot.enregistrer("volume", gros, original.revision)).rejects.toMatchObject({ status: 413 });
+  expect(await depot.lire("volume", { inclureBrouillons: true })).toEqual(original);
+});

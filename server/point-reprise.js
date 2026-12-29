@@ -17,6 +17,7 @@ function resumer(scenario, evenements) {
     // conditionnels devenus accessibles et l'interaction la plus récente.
     if (!derniers.has(cle)) retenus.add(i);
     derniers.set(cle, i);
+    if (e.type === "fouiller") continue; // Une fouille ne déclenche aucun flag.
     const visibles = deriverFlagsVisibles(scenario, evenements.slice(0, i + 1)).length;
     if (visibles > nbVisibles) retenus.add(i);
     nbVisibles = visibles;
@@ -37,9 +38,18 @@ function resumer(scenario, evenements) {
 
 export function consolider(secret, scenario, verification) {
   const { partie, scenarioId, revision, evenements } = verification;
+  // Une fouille porte deux fois la même clé. La table signée ne stocke
+  // chaque zone visitée qu’une fois, sans déplacer les gestes dans le récit.
+  const indices = new Map();
+  const gestes = resumer(scenario, evenements).map(geste => {
+    if (geste.type !== "fouiller" || geste.contexte.type !== "zone" ||
+        geste.contexte.id !== geste.cible) return geste;
+    if (!indices.has(geste.cible)) indices.set(geste.cible, indices.size);
+    return indices.get(geste.cible);
+  });
   const evenement = {
     type: "point", cible: "reprise", contexte: evenements.at(-1).contexte,
-    gestes: resumer(scenario, evenements), origine: verification.precedent,
+    gestes, zonesFouillees: [...indices.keys()], origine: verification.precedent,
   };
   const point = creerRecu(secret, { partie, scenarioId, revision, sequence: 1, precedent: null, evenement });
   return verifierRecus(secret, ["p." + point], verification);

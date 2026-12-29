@@ -50,7 +50,8 @@ préconditions de `deriverEtat`. Elle n'efface pas la chronologie de la partie :
 - `donner` exige que l'objet ait déjà été `ramasser` ; l'ordre est strict ;
 - une action verrouillée par `conditionsActions` est refusée tant que ses
   événements requis n'existent pas, et doit être retentée plus tard ;
-- un objet examiné trop tôt peut n'afficher que son `apercu`. Après acquisition
+- un objet examiné trop tôt affiche son `apercu` ou un message neutre si
+  ce champ est absent ou vide. Après acquisition
   de la précondition, le joueur doit le **réexaminer** pour voir la révélation
   et pour qu'elle entre dans le contexte du personnage.
 
@@ -259,7 +260,9 @@ convertit une enquête classique en schéma 2. La sauvegarde envoie la révision
 de la dernière source lue. Une révision obsolète est refusée (409), tout comme
 un retour du schéma 2 au schéma 1 (400). Sur une enquête prête, seul un
 enregistrement explicite remet l’enquête en brouillon. Dupliquer d’abord
-permet de conserver une version jouable.
+permet de conserver une version jouable. Le dépôt vérifie la limite de
+1 500 000 octets sur le JSON UTF-8 final, indentation et saut de ligne compris.
+Un dépassement renvoie 413 et conserve la dernière version enregistrée.
 
 Retirer une case enlève uniquement son placement. Cette réserve préserve les
 textes, objets, actions et hooks sans ajouter de champ au contrat. Pour activer
