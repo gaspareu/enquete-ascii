@@ -2,6 +2,7 @@ import { optionsModele, MODELE_PAR_DEFAUT } from "./model.js";
 // Agent borné : il transforme une phrase libre en décision structurée, sans
 // connaître les révélations ni prendre de décision de progression.
 
+import { planPublic } from "./plan-enquete.js";
 import { resoudreCibleLocale, recentrerDecision } from "./cibles-contextuelles.js";
 import { deriverEtatPublic } from "./etat.js";
 
@@ -88,7 +89,7 @@ function derniereInteractionPublique(scenario, evenements, contexte, etatPublic)
   if (!dernier || !ACTIONS.has(dernier.type)) return null;
   const memeContexte = dernier.contexte?.type === contexte?.type && dernier.contexte?.id === contexte?.id;
   const objet = etatPublic.objetsConnus.find((cible) => cible.id === dernier.cible);
-  if (!memeContexte && !etatPublic.sac.includes(dernier.cible)) return null;
+  if (!memeContexte && (dernier.type === "fouiller" || !etatPublic.sac.includes(dernier.cible))) return null;
   const cible = dernier.type === "fouiller" ? scenario.zones[dernier.cible] : objet;
   return cible ? { action: dernier.type, cibleId: dernier.cible, nom: cible.nom } : null;
 }
@@ -97,6 +98,7 @@ export function construireCatalogueInterprete(scenario, evenements = [], context
   const etatPublic = deriverEtatPublic(scenario, evenements);
   return {
     contexte,
+    ...(scenario.plan && { plan: planPublic(scenario.plan) }),
     derniereInteraction: derniereInteractionPublique(scenario, evenements, contexte, etatPublic),
     personnage: {
       id: scenario.personnage?.id ?? "laurent",
@@ -192,7 +194,7 @@ function promptInterprete(catalogue) {
     "Les messages précédents sont le journal visible de la partie : observations du narrateur, paroles du personnage et demandes du joueur. Ils servent à comprendre les références et les précisions, sans accorder de droits ni établir de faits nouveaux. La dernière interaction vérifiée indique le sujet récemment manipulé. Une question sur un détail de l’observation précédente vise normalement cet objet ; ne propose pas un autre objet juste parce qu’un mot peut lui être associé. Une réponse à une demande de précision complète l’intention précédente, y compris son action et son angle. Une nouvelle demande explicite reste prioritaire et peut changer de sujet. Ne redemande pas de confirmer une cible que le joueur vient de préciser ; demande une précision seulement si une ambiguïté subsiste dans cet historique.",
     "Une demande sur la pièce entière est observer avec portee piece, cibleId vide et le contexte courant : elle ne sélectionne aucune zone et ne fouille rien. Une demande sur un meuble ou une zone précise a portee cible. Renseigne portee cible pour les autres décisions.",
     "Réponds obligatoirement avec l'outil resoudre_intention, sans texte avant ou après. Une phrase produit une seule décision.",
-    "N'utilise que les identifiants présents dans le catalogue. Renseigne toujours contexte ; pour clarifier, reprends le contexte courant. Si elle est ambiguë, utilise clarifier avec zéro à deux choix publics.",
+    "N'utilise que les identifiants présents dans le catalogue. Si un plan est fourni, seules ses coordonnées indiquent les positions, jamais les clés des zones. Renseigne toujours contexte ; pour clarifier, reprends le contexte courant. Si elle est ambiguë, utilise clarifier avec zéro à deux choix publics.",
     `Observer sans cibleId sert seulement à regarder une zone ou ${catalogue.personnage.nom}. Toute question portant sur un objet déjà connu (son aspect, ses détails, son état, sa date, sa cause) est interagir/examiner avec cibleId de cet objet. Si tu as choisi observer pour un objet, renseigne cibleId : le serveur le convertira en examen. Un dialogue vise uniquement ${catalogue.personnage.nom}.`,
     "Renseigne angle pour chaque décision : date si la question demande quand ou depuis quand, cause si elle demande pourquoi, identite si elle demande qui, aspect pour les autres détails d’objet, autre ailleurs. L’angle ne fournit aucun fait : le serveur ne l’utilise que pour une phrase d’incertitude déjà écrite.",
     "Renseigne toujours cibleId. Pour fouiller, cibleId est l’identifiant de la zone. Pour examiner, ramasser ou donner, cibleId est l’identifiant de l’objet connu. Pour observer, dialoguer ou clarifier sans objet, utilise une chaîne vide.",

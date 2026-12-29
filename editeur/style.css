@@ -53,10 +53,17 @@ main { max-width: 92rem; margin: auto; padding: var(--esp-2xl); }
 .parcours-auteur h3 { margin-bottom: var(--esp-sm); }
 .parcours-auteur .actions { margin-top: var(--esp-md); }
 .cartes h3 { color: var(--c-vert); }
-.plan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--esp-xs); max-width: 33rem; }
-.plan button { min-height: 4rem; }
-.plan button[aria-pressed="true"] { border-color: var(--c-vert); color: var(--c-vert); }
-.plan .centre { display: grid; place-items: center; border: var(--trait) solid var(--c-vert); color: var(--c-vert); text-align: center; padding: var(--esp-xs); }
+.plan-auteur { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--esp-xl); }
+.plan-auteur .champ:has([id^="plan-"]) { width: 7rem; }
+.plan-auteur button, .plan-auteur input, .plan-auteur strong { max-width: 100%; overflow-wrap: anywhere; }
+.plan { display: grid; grid-template-columns: repeat(var(--colonnes), minmax(4rem, 1fr)); gap: var(--esp-xs); max-width: 48rem; max-height: 60vh; overflow: auto; padding: var(--esp-sm); }
+.plan button { min-height: 4rem; padding: var(--esp-xs); }
+.plan .libre { border-style: dashed; color: var(--c-ambre-faible); }
+.plan .personnage { color: var(--c-vert); }
+.plan button[aria-pressed="true"] { border-color: var(--c-vert); background: var(--c-surface-survol); }
+.plan button[aria-invalid="true"], .erreur-plan { color: var(--c-erreur); border-color: var(--c-erreur); }
+.erreur-plan { margin: 0; }
+.erreur-plan:empty { display: none; }
 .liste-cases { display: grid; gap: var(--esp-md); margin: var(--esp-xl) 0; padding: 0; list-style: none; }
 .liste-cases label { display: flex; gap: var(--esp-md); align-items: center; }
 .apercu { max-width: 100%; max-height: 16rem; object-fit: contain; border: var(--trait) solid var(--c-bordure); }

@@ -1,5 +1,5 @@
 export const ONGLETS = [
-  ["cadre", "Cadre"], ["piece", "Pièce"], ["objets", "Objets"],
+  ["cadre", "Cadre"], ["piece", "Plan de l’enquête"], ["objets", "Objets"],
   ["progression", "Progression"], ["dialogue", "Dialogue"],
   ["debrief", "Débrief"], ["tester", "Vérifier / Tester"],
 ];

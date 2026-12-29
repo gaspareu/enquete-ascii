@@ -160,3 +160,25 @@ describe("executerInteraction", () => {
     expect(resultat).toEqual({ ok: false, code: "PROGRESSION_INSUFFISANTE" });
   });
 });
+
+test.each([undefined, "", "   "])("sans aperçu utile (%j), le secret reste absent de la narration et des faits de scène", async apercu => {
+  const { projectionScene } = await import("../server/projection-scene.js");
+  const jeu = structuredClone(scenario);
+  jeu.objets.lettre.apercu = apercu;
+  jeu.preconditions["examiner:lettre"] = ["livre_lu"];
+  const sud = { type: "zone", id: "S" };
+  let verification = vide();
+  function jouer(contexte, action, cible) {
+    const resultat = executerInteraction({ scenario: jeu, secret, verification, contexte, intention: { action, cible } });
+    verification = verifierRecus(secret, [...verification.recus, ...resultat.recus]);
+    return resultat.narration;
+  }
+  jouer(sud, "fouiller", "S");
+  const masque = jouer(sud, "examiner", "lettre");
+  expect(masque.trim()).not.toBe("");
+  expect(masque).not.toContain(jeu.objets.lettre.description);
+  expect(projectionScene(jeu, verification.evenements, sud).faits).toContainEqual({ cibleId: "lettre", texte: masque });
+  jouer(nord, "fouiller", "N");
+  jouer(nord, "examiner", "livre");
+  expect(jouer(sud, "examiner", "lettre")).toBe(jeu.objets.lettre.description);
+});

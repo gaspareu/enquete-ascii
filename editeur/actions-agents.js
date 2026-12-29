@@ -1,4 +1,4 @@
-import { mettreAJour } from "./state.js";
+import { interlocuteur, mettreAJour } from "./state.js";
 
 export function modifierAgents(enquete, action, donnees, nouveauId) {
   if (action === "ajouter-fait") {
@@ -12,7 +12,7 @@ export function modifierAgents(enquete, action, donnees, nouveauId) {
     return mettreAJour(enquete, ["faitsHistoire"], faits);
   }
   if (action === "ajouter-hook") return mettreAJour(enquete, ["hooksHistoire"], [...(enquete.hooksHistoire ?? []), {
-    id: "", apres: "", requiertTous: [], destinataire: { sceneId: `zone:${Object.keys(enquete.zones)[0]}`, role: "exploration" }, ajouterFaits: [],
+    id: "", apres: "", requiertTous: [], destinataire: { sceneId: Object.keys(enquete.zones ?? {}).map(id => "zone:" + id)[0] ?? "personnage:" + interlocuteur(enquete).id, role: "exploration" }, ajouterFaits: [],
   }]);
   if (action === "supprimer-hook") return mettreAJour(enquete, ["hooksHistoire"], (enquete.hooksHistoire ?? []).filter((_h, i) => i !== Number(donnees.index)));
   return null;

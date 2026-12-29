@@ -308,3 +308,45 @@ test("les hooks d'histoire sont éditables sans injecter le HTML des faits", asy
   expect([...document.body.querySelectorAll("select")].some(s=>s.value==="zone:N")).toBe(true);
   expect([...document.body.querySelectorAll("textarea")].some(t=>t.value.includes("<img"))).toBe(true);
 });
+
+test("construit, déplace, échange et sauvegarde le plan au clavier ou au clic", async () => {
+  const { personnage, ...base } = creerEnqueteVide("Quai", "quai_plan");
+  let enquete = { ...base, schemaVersion: 2, zones: {}, personnages: {}, plan: { colonnes: 4, lignes: 6, placements: [] } };
+  global.fetch = vi.fn(async (url, options = {}) => {
+    if (url.endsWith("/session")) return rep({ jeton: "local" });
+    if (url.endsWith("/enquetes")) return rep({ enquetes: [enquete] });
+    if (options.method === "PUT" && url.endsWith("/quai_plan")) enquete = JSON.parse(options.body);
+    return rep({ enquete, revision: "r1" });
+  });
+  const clic = action => document.querySelector('[data-action="' + action + '"]').click();
+  const casePlan = (x,y) => document.querySelector('[data-x="' + x + '"][data-y="' + y + '"]');
+  await import("../editeur/editor.js"); await tour();
+  clic("ouvrir"); await tour();
+  document.querySelector('[data-tab="piece"]').click();
+  expect(document.querySelectorAll(".plan button")).toHaveLength(24);
+  casePlan(3,5).click();
+  clic("plan-personnage");
+  const nom = document.querySelector("#champ-personnages-personnage-nom");
+  nom.value = "Mia";
+  nom.dispatchEvent(new Event("input", { bubbles: true }));
+  casePlan(1,0).click();
+  clic("plan-zone");
+  clic("plan-deplacer");
+  casePlan(3,5).click();
+  document.querySelector("#plan-lignes").value = "5";
+  clic("plan-taille");
+  expect(casePlan(3,5).getAttribute("aria-invalid")).toBe("true");
+  clic("plan-retirer");
+  casePlan(2,1).click();
+  clic("plan-replacer");
+  clic("enregistrer"); await tour();
+  expect(enquete.personnage).toBeUndefined();
+  expect(enquete.personnages.personnage.nom).toBe("Mia");
+  expect(enquete.plan.placements).toEqual([
+    { type: "personnage", reference: "personnage", x: 1, y: 0 },
+    { type: "zone", reference: "zone", x: 2, y: 1 },
+  ]);
+  clic("tableau"); await tour(); clic("ouvrir"); await tour();
+  document.querySelector('[data-tab="piece"]').click();
+  expect(casePlan(1,0).textContent).toContain("Mia");
+});

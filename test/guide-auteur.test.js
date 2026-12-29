@@ -10,7 +10,8 @@ beforeEach(() => {
 });
 
 test("propose un modèle et un guide navigable sans modifier ni transmettre le scénario", async () => {
-  const enquete = creerEnqueteVide("Le médaillon disparu", "mon_histoire");
+  // Le titre saisi est déjà enregistré pour isoler la navigation de la sauvegarde automatique.
+  const enquete = creerEnqueteVide("Mon histoire", "mon_histoire");
   global.fetch = vi.fn(async (url, options = {}) => {
     if (url === "/api/editeur/session") return rep({ jeton: "jeton" });
     if (url === "/api/editeur/enquetes" && !options.method) return rep({ enquetes: [] });
@@ -21,7 +22,7 @@ test("propose un modèle et un guide navigable sans modifier ni transmettre le s
   const modele = document.getElementById("nouveau-modele");
   expect(modele.value).toBe("initiation");
   expect(document.querySelector('label[for="nouveau-modele"]')).toBeTruthy();
-  expect([...modele.options].map(({ value }) => value)).toEqual(["initiation", ""]);
+  expect([...modele.options].map(({ value }) => value)).toEqual(["initiation", "", "plan"]);
   document.getElementById("nouveau-titre").value = "Mon histoire";
   document.querySelector('[data-action="creer"]').click(); await tour();
   const creation = global.fetch.mock.calls.find(([, options]) => options?.method === "POST");

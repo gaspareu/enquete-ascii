@@ -134,6 +134,14 @@ doivent préciser la dernière révision via `X-Editor-Revision`.
 de la création avec `modele: "initiation"`. `editeur/guide-auteur.js` ne fait que
 naviguer entre les formulaires ; il n’accorde aucun droit de jeu.
 
+## Plan de l’atelier
+
+Le dépôt et l’atelier partagent le contrat pur `editeur/contrat-plan.js`
+réexporté par `server/plan-enquete.js`. Les transformations immuables sont dans
+`editeur/plan.js` et les interactions dans `editeur/vue-plan.js`. Conserver
+la source privée native (schéma 1 ou 2) pour les écritures. La projection
+`preparerScenario` est réservée au moteur. Voir `docs/FORMAT-ENQUETE.md`.
+
 ## Chat orchestré par scène (V1)
 
 `game.js` affiche le joueur puis appelle `/tour` (`server/tour.js`).

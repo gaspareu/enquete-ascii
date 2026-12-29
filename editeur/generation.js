@@ -1,3 +1,4 @@
+import { interlocuteur } from "./state.js";
 import { bouton, element, titre, zoneAide } from "./ui.js";
 
 export function rendreAideGeneration(generation, direction, lectureSeule = false) {
@@ -50,7 +51,7 @@ export function preparerDemandeGeneration(enquete, direction, nombre, instructio
   const limiter = (texte, taille) => String(texte ?? "").slice(0, taille);
   return { direction, nombre, instruction, contexte: {
     titre: limiter(enquete.titre, 200), intro: limiter(enquete.intro, 3000),
-    personnage: limiter(enquete.personnage?.nom, 200),
+    personnage: limiter(interlocuteur(enquete).fiche?.nom, 200),
     zoneNom: limiter(zone.nom, 200), zoneDescription: limiter(zone.description, 3000),
     objetsExistants: noms.map((nom) => limiter(nom, 200)),
   } };

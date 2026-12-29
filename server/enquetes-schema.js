@@ -2,9 +2,8 @@ import { validerAgentsScene } from "./schema-agents.js";
 // Contrat d'auteur V1. La validation est pure : le dépôt vérifie séparément
 // l'existence réelle des images avant de rendre une enquête jouable.
 
-export const VERSION_SCHEMA = 1;
-export const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
-export const ID_SUR = /^[a-z][a-z0-9_-]{0,63}$/;
+import { DIRECTIONS, ID_SUR, VERSION_SCHEMA, VERSION_PLAN, estFormatHistorique, normaliserPlan } from "./plan-enquete.js";
+export { DIRECTIONS, ID_SUR, VERSION_SCHEMA, estFormatHistorique };
 
 const EST_OBJET = (valeur) => valeur !== null && typeof valeur === "object" && !Array.isArray(valeur);
 const ACTIONS_OBJET = new Set(["examiner", "ramasser", "donner"]);
@@ -27,7 +26,8 @@ function actionsAtteignables({ zones, objets, declencheurs, preconditions, condi
   const evenements = new Set();
   const flags = new Set();
   const positions = new Map();
-  for (const direction of DIRECTIONS) {
+  const references = Object.keys(zones);
+  for (const direction of references) {
     const ids = zones[direction]?.objetsCaches;
     if (!Array.isArray(ids)) continue;
     for (const id of ids) {
@@ -47,9 +47,9 @@ function actionsAtteignables({ zones, objets, declencheurs, preconditions, condi
   let progresse = true;
   while (progresse) {
     progresse = false;
-    for (const direction of DIRECTIONS) {
+    for (const direction of references) {
       const cle = `fouiller:${direction}`;
-      if (Object.hasOwn(zones, direction) && autorisee(cle)) progresse = ajouter(evenements, cle) || progresse;
+      if (autorisee(cle)) progresse = ajouter(evenements, cle) || progresse;
     }
     for (const [id, objet] of Object.entries(objets)) {
       const accessible = (positions.get(id) ?? []).some((direction) => evenements.has(`fouiller:${direction}`));
@@ -75,7 +75,28 @@ function actionsAtteignables({ zones, objets, declencheurs, preconditions, condi
   return evenements;
 }
 
-export function validerEnquete(enquete, { complete = true } = {}) {
+// Le moteur consomme une seule fiche active. Cette vue interne n’est jamais
+// sérialisée par l’atelier ni utilisée pour calculer la révision.
+export function preparerScenario(source, { complete = true } = {}) {
+  let enquete = source;
+  if (source?.schemaVersion === VERSION_PLAN) {
+    try {
+      const { personnages, ...reste } = normaliserPlan(source, { exigerComplet: complete });
+      const [id] = Object.keys(personnages);
+      enquete = id ? { ...reste, personnage: { ...personnages[id], id } } : reste;
+    } catch (cause) {
+      if (!(cause instanceof TypeError)) throw cause;
+      return { diagnostic: { erreurs: [{ path: "plan", message: cause.message }], avertissements: [] } };
+    }
+  }
+  return { enquete, diagnostic: validerContenu(enquete, complete) };
+}
+
+export function validerEnquete(source, options) {
+  return preparerScenario(source, options).diagnostic;
+}
+
+function validerContenu(enquete, complete) {
   const erreurs = [];
   const avertissements = [];
   const erreur = (path, message) => erreurs.push({ path, message });
@@ -127,7 +148,8 @@ export function validerEnquete(enquete, { complete = true } = {}) {
   };
 
   if (!EST_OBJET(enquete)) return { erreurs: [{ path: "", message: "Enquête invalide." }], avertissements };
-  if (enquete.schemaVersion !== VERSION_SCHEMA) erreur("schemaVersion", `Version attendue : ${VERSION_SCHEMA}.`);
+  const libre = enquete.schemaVersion === VERSION_PLAN;
+  if (!libre && !estFormatHistorique(enquete)) erreur("schemaVersion", `Version attendue : ${VERSION_SCHEMA}.`);
   if (typeof enquete.id !== "string" || !ID_SUR.test(enquete.id)) erreur("id", "Identifiant invalide.");
   if (enquete.statut !== "brouillon" && enquete.statut !== "prete") erreur("statut", "Statut invalide.");
   if (!complete) return { erreurs, avertissements };
@@ -152,7 +174,7 @@ export function validerEnquete(enquete, { complete = true } = {}) {
   const zones = dictionnaire(enquete.zones, "zones");
   const objets = dictionnaire(enquete.objets, "objets");
   const objetsVus = new Map();
-  for (const direction of DIRECTIONS) {
+  for (const direction of libre ? Object.keys(zones) : DIRECTIONS) {
     if (!Object.hasOwn(zones, direction)) { erreur(`zones.${direction}`, "Zone manquante."); continue; }
     const zone = dictionnaire(zones[direction], `zones.${direction}`);
     texte(zone.nom, `zones.${direction}.nom`, { max: 200 });
@@ -165,7 +187,7 @@ export function validerEnquete(enquete, { complete = true } = {}) {
       else objetsVus.set(id, (objetsVus.get(id) ?? 0) + 1);
     }
   }
-  for (const direction of Object.keys(zones)) if (!DIRECTIONS.includes(direction)) erreur(`zones.${direction}`, "Direction inconnue.");
+  for (const direction of Object.keys(zones)) if (!libre && !DIRECTIONS.includes(direction)) erreur(`zones.${direction}`, "Direction inconnue.");
   for (const [id, valeur] of Object.entries(objets)) {
     if (!ID_SUR.test(id)) erreur(`objets.${id}`, "Identifiant invalide.");
     if (objetsVus.get(id) !== 1) erreur(`objets.${id}`, "Un objet doit être placé dans une seule zone.");

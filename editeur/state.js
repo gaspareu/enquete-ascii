@@ -28,14 +28,20 @@ export function creerEnqueteVide(titre, id = proposerId(titre)) {
 
 export function completerPourAffichage(enquete) {
   const base = creerEnqueteVide(enquete.titre ?? "", enquete.id);
-  const zone = (direction) => ({ ...base.zones[direction], ...(enquete.zones?.[direction] ?? {}) });
+  const { personnage, ...commun } = base;
+  const fiche = contenu => ({ ...personnage, ...contenu,
+    portraits: { ...personnage.portraits, ...contenu?.portraits } });
+  const libre = enquete.schemaVersion === 2;
+  const directions = libre ? Object.keys(enquete.zones) : DIRECTIONS;
+  const personnages = Object.fromEntries(Object.entries(enquete.personnages ?? {}).map(([id, valeur]) => {
+    const complet = fiche(valeur);
+    delete complet.id;
+    return [id, complet];
+  }));
   return {
-    ...base, ...enquete,
-    personnage: {
-      ...base.personnage, ...(enquete.personnage ?? {}),
-      portraits: { ...base.personnage.portraits, ...(enquete.personnage?.portraits ?? {}) },
-    },
-    zones: Object.fromEntries(DIRECTIONS.map((direction) => [direction, zone(direction)])),
+    ...commun, ...enquete,
+    ...(libre ? { personnages } : { personnage: fiche(enquete.personnage) }),
+    zones: Object.fromEntries(directions.map(id => [id, { ...base.zones.N, ...enquete.zones?.[id] }])),
     objets: enquete.objets ?? {},
     declencheurs: enquete.declencheurs ?? {},
     preconditions: enquete.preconditions ?? {},
@@ -47,14 +53,22 @@ export function completerPourAffichage(enquete) {
   };
 }
 
+export function interlocuteur(enquete) {
+  if (enquete.schemaVersion === 2) {
+    const [id] = Object.keys(enquete.personnages);
+    return { id, fiche: enquete.personnages[id], chemin: ["personnages", id] };
+  }
+  return { id: enquete.personnage?.id ?? "laurent", fiche: enquete.personnage, chemin: ["personnage"] };
+}
+
 export function ajouterObjetsGeneres(enquete, direction, propositions) {
-  if (!DIRECTIONS.includes(direction) || !Array.isArray(propositions) || propositions.length === 0) {
+  if (!Object.hasOwn(enquete.zones ?? {}, direction) || !Array.isArray(propositions) || propositions.length === 0) {
     throw new Error("La zone ou les objets proposés sont invalides.");
   }
   const copie = structuredClone(enquete);
   copie.objets ??= {};
   copie.zones ??= {};
-  const defaut = creerEnqueteVide(enquete.titre ?? "", enquete.id).zones[direction];
+  const defaut = creerEnqueteVide(enquete.titre ?? "", enquete.id).zones.N;
   copie.zones[direction] = { ...defaut, ...(copie.zones[direction] ?? {}) };
   copie.zones[direction].objetsCaches = [...(copie.zones[direction].objetsCaches ?? [])];
   for (const proposition of propositions) {
@@ -182,14 +196,16 @@ export function renommerFlag(enquete, ancien, nouveau) {
 
 export function retirerObjet(enquete, id) {
   const copie = structuredClone(enquete);
+  const concerne = cle => ["examiner", "ramasser", "donner"].some(action => cle === action + ":" + id);
+  if (copie.hooksHistoire?.some(hook => concerne(hook.apres))) throw new Error("Modifiez les hooks de cet objet avant de le supprimer.");
   delete copie.objets[id];
   for (const zone of Object.values(copie.zones)) zone.objetsCaches = zone.objetsCaches.filter((item) => item !== id);
   for (const cle of Object.keys(copie.declencheurs)) {
-    if (cle.endsWith(`:${id}`)) { delete copie.declencheurs[cle]; delete copie.preconditions[cle]; }
+    if (concerne(cle)) { delete copie.declencheurs[cle]; delete copie.preconditions[cle]; }
   }
   for (const cle of Object.keys(copie.conditionsActions)) {
-    if (cle.endsWith(`:${id}`)) delete copie.conditionsActions[cle];
-    else copie.conditionsActions[cle].requiertTous = copie.conditionsActions[cle].requiertTous.filter((item) => !item.endsWith(`:${id}`));
+    if (concerne(cle)) delete copie.conditionsActions[cle];
+    else copie.conditionsActions[cle].requiertTous = copie.conditionsActions[cle].requiertTous.filter((item) => !concerne(item));
   }
   copie.statut = "brouillon";
   return copie;

@@ -5,7 +5,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { copyFile, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ID_SUR, DIRECTIONS, VERSION_SCHEMA, validerEnquete } from "./enquetes-schema.js";
+import { ID_SUR, DIRECTIONS, VERSION_SCHEMA, estFormatHistorique, preparerScenario, validerEnquete } from "./enquetes-schema.js";
+import { normaliserPlan } from "./plan-enquete.js";
 import { appliquerModeleInitiation } from "./modele-initiation.js";
 
 const BASE = fileURLToPath(new URL("../", import.meta.url));
@@ -79,6 +80,7 @@ async function noeudSur(chemin, type, absent = false) {
 
 async function ecrireAtomiquement(chemin, enquete) {
   const contenu = `${JSON.stringify(enquete, null, 2)}\n`;
+  if (Buffer.byteLength(contenu) > MAX_JSON) throw erreur(413, "Enquête trop volumineuse.");
   const provisoire = join(dirname(chemin), `.scenario-${randomUUID()}.tmp`);
   try {
     await writeFile(provisoire, contenu, { flag: "wx", mode: 0o600 });
@@ -116,7 +118,7 @@ function brouillonVide(id) {
 }
 
 export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_DEFAUT } = {}) {
-  async function lireFichier(id) {
+  async function lireSource(id) {
     verifierId(id);
     const fichier = id === "helene" ? HELENE : join(racine, id, "scenario.json");
     if (id !== "helene") await noeudSur(join(racine, id), "dossier");
@@ -126,13 +128,36 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     try { enquete = JSON.parse(await readFile(fichier, "utf8")); }
     catch { throw erreur(400, "JSON d'enquête invalide."); }
     verifierJson(enquete);
-    if (enquete?.id !== id || enquete?.schemaVersion !== VERSION_SCHEMA) throw erreur(400, "Métadonnées d'enquête invalides.");
+    if (enquete?.id !== id) throw erreur(400, "Métadonnées d'enquête invalides.");
     return enquete;
+  }
+
+  // L’atelier travaille toujours sur la source, jamais sur la fiche du moteur.
+  async function lireFichier(id) {
+    const enquete = await lireSource(id);
+    const resultat = validerEnquete(enquete, { complete: false });
+    if (resultat.erreurs.length) throw erreur(400, "Format invalide.", resultat.erreurs);
+    return enquete;
+  }
+
+  // Lecture privée seulement. La révision décrit toujours la source sur disque.
+  async function lirePlan(id) {
+    const source = await lireSource(id);
+    try {
+      return { enquete: normaliserPlan(source), revision: revision(source) };
+    } catch (cause) {
+      if (cause instanceof TypeError) throw erreur(400, cause.message);
+      throw cause;
+    }
+  }
+
+  function portraits(enquete) {
+    return (enquete.personnage ?? Object.values(enquete.personnages ?? {})[0])?.portraits ?? {};
   }
 
   async function imagesDisponibles(enquete) {
     const chemins = [
-      ...Object.values(enquete.personnage?.portraits ?? {}),
+      ...Object.values(portraits(enquete)),
       ...Object.values(enquete.zones ?? {}).map((zone) => zone?.illustration),
     ];
     const dossier = enquete.id === "helene" ? join(BASE, "public", "images") : join(imagesDir, enquete.id);
@@ -155,14 +180,18 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     return absentes;
   }
 
-  async function lire(id, { inclureBrouillons = false } = {}) {
-    const enquete = await lireFichier(id);
-    if (!inclureBrouillons && enquete.statut !== "prete") throw erreur(404, "Enquête introuvable.");
-    if (!inclureBrouillons) {
-      const { erreurs } = await diagnostiquer(enquete);
-      if (erreurs.length) throw erreur(404, "Enquête introuvable.");
+  async function lire(id, { inclureBrouillons = false, apercu = false } = {}) {
+    if (inclureBrouillons) {
+      const enquete = await lireFichier(id);
+      return { enquete, revision: revision(enquete) };
     }
-    return { enquete, revision: revision(enquete) };
+    const source = await lireSource(id);
+    if (!apercu && source.statut !== "prete") throw erreur(404, "Enquête introuvable.");
+    const { enquete, diagnostic } = preparerScenario(source);
+    if (diagnostic.erreurs.length || (await imagesDisponibles(enquete)).length) {
+      throw erreur(404, "Enquête introuvable.");
+    }
+    return { enquete, revision: revision(source) };
   }
 
   async function diagnostiquer(enquete) {
@@ -193,7 +222,7 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     for (const id of ids) {
       try {
         const { enquete, revision: empreinte } = await lire(id, { inclureBrouillons });
-        items.push({ id, titre: enquete.titre, intro: enquete.intro, statut: enquete.statut, revision: empreinte });
+        items.push({ id, ...(inclureBrouillons && { schemaVersion: enquete.schemaVersion }), titre: enquete.titre, intro: enquete.intro, statut: enquete.statut, revision: empreinte });
       } catch (cause) { if (![400, 404, 413].includes(cause.status)) throw cause; }
     }
     return items;
@@ -220,10 +249,11 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
         }
         return copies.get(chemin);
       };
-      for (const humeur of Object.keys(enquete.personnage?.portraits ?? {})) {
-        enquete.personnage.portraits[humeur] = await copier(enquete.personnage.portraits[humeur]);
+      const images = portraits(enquete);
+      for (const humeur of Object.keys(images)) {
+        images[humeur] = await copier(images[humeur]);
       }
-      for (const zone of Object.values(enquete.zones ?? {})) zone.illustration = await copier(zone.illustration);
+      for (const zone of Object.values(enquete.zones ?? {})) if (zone.illustration) zone.illustration = await copier(zone.illustration);
     } catch (cause) {
       await rm(destination, { recursive: true, force: true });
       throw cause;
@@ -232,7 +262,7 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
 
   async function creer({ id, sourceId, modele } = {}) {
     verifierId(id);
-    if (modele !== undefined && (modele !== "initiation" || sourceId !== undefined)) {
+    if (modele !== undefined && (!["initiation", "plan"].includes(modele) || sourceId !== undefined)) {
       throw erreur(400, "Choisissez un modèle connu ou une enquête à dupliquer.");
     }
     if (id === "helene") throw erreur(409, "Hélène est un exemple en lecture seule.");
@@ -246,10 +276,17 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     let imagesCrees = false;
     try {
       const base = brouillonVide(id);
+      if (modele === "plan") {
+        delete base.personnage;
+        base.zones = {};
+        base.personnages = {};
+        base.schemaVersion = 2;
+        base.plan = { colonnes: 4, lignes: 6, placements: [] };
+      }
       const enquete = source ? { ...structuredClone(source), id, statut: "brouillon" }
         : modele === "initiation" ? appliquerModeleInitiation(base) : base;
       if (source) {
-        enquete.personnage = { id: "laurent", ...(enquete.personnage ?? {}) };
+        if (estFormatHistorique(enquete)) enquete.personnage = { id: "laurent", ...enquete.personnage };
         await dupliquerImages(sourceId, id, enquete);
         imagesCrees = true;
       }
@@ -288,8 +325,8 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
   async function enregistrer(id, enquete, attendue) {
     verifierId(id);
     if (id === "helene") throw erreur(403, "Hélène est en lecture seule.");
-    await lireRevision(id, attendue);
-    if (!enquete || typeof enquete !== "object" || Array.isArray(enquete) || enquete.id !== id || enquete.schemaVersion !== VERSION_SCHEMA) {
+    const actuelle = await lireRevision(id, attendue);
+    if (!enquete || typeof enquete !== "object" || Array.isArray(enquete) || enquete.id !== id || enquete.schemaVersion < actuelle.schemaVersion) {
       throw erreur(400, "Métadonnées d'enquête invalides.");
     }
     verifierJson(enquete);
@@ -334,5 +371,5 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     return `/images/enquetes/${id}/${nom}`;
   }
 
-  return { lister, lire, creer, enregistrer: serialiser(enregistrer), activer: serialiser(activer), ajouterImage, verifier };
+  return { lister, lire, lirePlan, creer, enregistrer: serialiser(enregistrer), activer: serialiser(activer), ajouterImage, verifier };
 }

@@ -40,7 +40,7 @@ export function validerAgentsScene(enquete, erreur) {
     if (typeof hook.id !== "string" || !idSur.test(hook.id) || vus.has(hook.id)) erreur(`${path}.id`, "Identifiant sûr unique requis.");
     vus.add(hook.id);
     const [action, cible, autre] = typeof hook.apres === "string" ? hook.apres.split(":") : [];
-    const valide = !autre && (action === "fouiller" ? Object.hasOwn(zones, cible ?? "")
+    const valide = autre === undefined && (action === "fouiller" ? Object.hasOwn(zones, cible ?? "")
       : action === "dialogue" ? dialogues.has(cible)
       : ["examiner", "ramasser", "donner"].includes(action) && Object.hasOwn(objets, cible ?? "") &&
         (action === "examiner" || objets[cible]?.ramassable === true));

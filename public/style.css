@@ -127,6 +127,8 @@ h2 {
 }
 /* --- Colonne de droite : plan + sac --- */
 #cote {
+  min-width: 0;
+  min-height: 0;
   grid-area: cote;
   display: flex;
   flex-direction: column;
@@ -147,10 +149,21 @@ h2 {
 
 #plan {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--esp-xs);
 }
+@media (min-width: 64rem) {
+  #jeu:has(#plan.libre) { grid-template-columns: minmax(0, 1fr) min(34vw, 31rem); }
+}
+#plan.libre {
+  grid-template-columns: repeat(var(--colonnes), minmax(var(--largeur-case-min), 1fr));
+  grid-template-rows: repeat(var(--lignes), minmax(var(--hauteur-case-min), auto));
+  max-height: var(--hauteur-plan-max);
+  overflow: auto;
+}
 .case {
+  overflow-wrap: anywhere;
+  min-width: 0;
   font-family: inherit;
   font-size: var(--taille-petite);
   color: var(--c-ambre);
@@ -169,7 +182,13 @@ h2 {
   cursor: default;
   opacity: 0.5;
 }
+.case:focus-visible {
+  outline: var(--trait) dashed currentColor;
+  outline-offset: calc(-1 * var(--esp-xs));
+}
 .case.active {
+  box-shadow: inset 0 0 0 var(--trait) currentColor;
+  text-decoration: underline;
   color: var(--c-vert);
   border-color: var(--c-vert);
 }
@@ -524,6 +543,9 @@ button:disabled:hover {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
+  }
+  #cote:has(#plan.libre) {
+    grid-template-columns: minmax(0, 1fr);
   }
   #panneau-plan,
   #panneau-sac {

@@ -44,12 +44,6 @@ const elModaleContenu = $("modale-contenu");
 const elBtnVoix = $("btn-voix");
 const elBtnMicro = $("btn-micro");
 
-const GRILLE = [
-  ["NO", "N", "NE"],
-  ["O", "C", "E"],
-  ["SO", "S", "SE"],
-];
-
 let vue = null;
 let etat = etatInitial();
 let minuteurAttente = null;
@@ -66,7 +60,7 @@ const reprise = creerReprise({ apiBase, didascalies, reperesTours, signaler: tex
 const rendreDialogueDOM = creerRenduDialogue({ elDialogue, suiviJournal, obtenirEtat: () => etat,
   obtenirVue: () => vue, didascalies, reperesTours });
 const { rendrePerso, ouvrirZone } = creerRenduScenes({ obtenirVue: () => vue, obtenirEtat: () => etat,
-  modifierEtat: (valeur) => { etat = valeur; }, obtenirEmotion: () => emotionPersonnage, GRILLE,
+  modifierEtat: (valeur) => { etat = valeur; }, obtenirEmotion: () => emotionPersonnage,
   elPortrait, elPortraitImage, elIllustration, elIllustrationImage, elVisuel, elPlan,
   mettreAJourPlaceholder, rendrePistes, narration, naviguerScene });
 const parcoursHistorique = creerParcoursHistorique({ apiBase, obtenirEtat: () => etat, modifierEtat: (valeur) => { etat = valeur; },

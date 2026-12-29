@@ -50,7 +50,8 @@ préconditions de `deriverEtat`. Elle n'efface pas la chronologie de la partie :
 - `donner` exige que l'objet ait déjà été `ramasser` ; l'ordre est strict ;
 - une action verrouillée par `conditionsActions` est refusée tant que ses
   événements requis n'existent pas, et doit être retentée plus tard ;
-- un objet examiné trop tôt peut n'afficher que son `apercu`. Après acquisition
+- un objet examiné trop tôt affiche son `apercu` ou un message neutre si
+  ce champ est absent ou vide. Après acquisition
   de la précondition, le joueur doit le **réexaminer** pour voir la révélation
   et pour qu'elle entre dans le contexte du personnage.
 
@@ -63,7 +64,7 @@ Une enquête est un JSON privé sous `data/enquetes/<id>/scenario.json`. Les
 identifiants sont des chaînes stables, sans traduction ; les libellés et les
 textes affichés sont distincts. `server/enquetes-schema.js` valide les champs
 et leurs références avant l'activation ; un brouillon incomplet peut être
-enregistré. Les types ci-dessous décrivent le contrat d'auteur.
+enregistré. Les types ci-dessous décrivent le contrat d'auteur du schéma 1.
 
 ```ts
 type Id = string;
@@ -141,11 +142,139 @@ type Debrief = {
 };
 ```
 
+### Schéma 2 du plan et API du jeu
+
+Le schéma 1 décrit la grille classique 3 × 3. Le schéma 2
+introduit un plan explicite. Une extension facultative du schéma 1 aurait permis
+à un lecteur ancien de reconstruire les huit directions et de perdre des
+placements à la sauvegarde. Les champs racine `plan` et `personnages` sont donc
+réservés au schéma 2. Les versions inconnues et les mélanges sont refusés.
+
+Extrait privé d’un scénario de schéma 2, limité aux champs utiles au plan.
+La zone vide reste une entité à part entière. Les 22 autres cases restent libres.
+
+```json
+{
+  "schemaVersion": 2,
+  "id": "musee",
+  "statut": "brouillon",
+  "personnages": { "camille": { "nom": "Camille" } },
+  "zones": { "bureau": { "nom": "Bureau", "objetsCaches": [] } },
+  "plan": {
+    "colonnes": 4,
+    "lignes": 6,
+    "placements": [
+      { "type": "personnage", "reference": "camille", "x": 3, "y": 5 },
+      { "type": "zone", "reference": "bureau", "x": 1, "y": 0 }
+    ]
+  }
+}
+```
+
+- Chaque axe mesure de 1 à 64 cases entières. Cette borne technique limite à
+  4 096 cases le travail d’un affichage dense, même pour un JSON presque
+  vide. Le dépôt conserve
+  ses plafonds de taille et de complexité du JSON.
+- L’origine `(0, 0)` est en haut à gauche. Les entiers `x` et `y` augmentent
+  vers la droite et vers le bas et restent strictement inférieurs à `colonnes`
+  et `lignes` respectivement. Chaque case occupée apparaît une seule fois.
+  Un placement contient exactement les quatre champs illustrés.
+- Le couple `(type, reference)` désigne une seule entrée du dictionnaire
+  correspondant. Il ne peut être placé qu’une fois. Les clés suivent
+  `[a-z][a-z0-9_-]{0,63}`, hors clés JSON interdites du dépôt. Les huit
+  directions historiques restent valides comme clés opaques de zone.
+  Déplacer une zone change seulement ses coordonnées. Ainsi, `fouiller:N`
+  et `zone:N` continuent de viser la même zone après déplacement.
+- Le dictionnaire `personnages` contient au plus un personnage. Sa clé suffit
+  à l’identifier. Le champ racine `personnage` et le champ `id` imbriqué dans
+  chaque personnage sont interdits. Un plan complet exige un personnage et le
+  placement de toutes les entités déclarées. Seul un `brouillon` peut omettre
+  le personnage ou laisser des entités en attente. Les deux dictionnaires et
+  la liste de placements restent obligatoires en schéma 2, même vides.
+- `normaliserPlan` dans `server/plan-enquete.js` adapte le schéma 1 ou vérifie
+  la structure d’un plan 2. Il conserve les autres données privées, y compris
+  médias, actions et hooks. Pour le schéma 1, les rangées sont `NO N NE`,
+  `O personnage E`, `SO S SE`. Si le personnage existe sans identifiant,
+  sa clé devient `laurent`, comme dans le moteur. Les absences dans un
+  brouillon laissent des trous. Une enquête 1 prête exige les huit directions.
+
+| Opération du dépôt | Schéma 1 | Schéma 2 |
+| --- | --- | --- |
+| `lirePlan(id)`, serveur uniquement, brouillons inclus | Adaptation en mémoire vers 2 | Lecture et contrôle structurel |
+| `lire(id)` pour le jeu, API par identifiant et images référencées | Enquêtes prêtes et valides | Enquêtes prêtes et valides |
+| `lire(id, { inclureBrouillons: true })`, duplication, diagnostic et écritures de l’atelier | Disponibles | Disponibles sur la source privée |
+| Catalogue joueur et lancement HTML `/jouer/:id` | Enquêtes prêtes et valides | Enquêtes prêtes et valides |
+| Aperçu authentifié avec `lire(id, { apercu: true })` | Brouillons complets et enquêtes prêtes | Brouillons complets et enquêtes prêtes |
+
+`lirePlan` et `lire` renvoient `{ enquete, revision }` sans écrire sur disque.
+La révision porte sur le JSON source canonique avant adaptation. Les reçus
+et la mémoire de conversation restent liés à cette révision. Modifier les
+coordonnées ou le nom affiché conserve les identifiants de scène et les liens
+du récit, mais la nouvelle révision exige une nouvelle partie.
+
+`validerEnquete(source)` contrôle le plan complet, y compris pour un brouillon
+destiné à être publié. Avec `{ complete: false }`, le contrôle structurel
+autorise les placements manquants d’un brouillon. Une enquête prête doit
+toujours placer toutes ses entités. Le dépôt vérifie aussi la disponibilité
+des images avant de servir le jeu.
+
+En schéma 2, `preparerScenario` extrait une fiche interne `personnage` avec
+l’identifiant issu de la clé de `personnages`. Le moteur conserve
+`schemaVersion: 2` et accède à chaque zone par sa référence. Cette vue
+interne ne doit jamais être enregistrée comme source. Une scène a pour clé
+`zone:bureau` ou `personnage:camille`. Les coordonnées ne participent ni aux
+événements tels que `fouiller:bureau`, ni aux adresses des hooks et mémoires.
+
+`GET /api/enquetes/:id/scenario` conserve le contrat historique et ajoute,
+uniquement pour le schéma 2, `plan` avec `colonnes`, `lignes` et `placements`.
+Chaque placement contient seulement `type`, `reference`, `x` et `y`. Le même
+plan public aide les agents à situer les zones. Pour rejoindre le bureau,
+envoyer par exemple à `POST /api/enquetes/:id/tour` le corps suivant.
+
+```json
+{
+  "contexte": { "type": "personnage", "id": "camille" },
+  "navigation": { "type": "zone", "id": "bureau" },
+  "recus": []
+}
+```
+
+Le mode éditeur active l’aperçu après authentification. La préparation du
+scénario et les contrôles du récit et des médias sont communs au jeu et à
+l’aperçu. Le navigateur place les destinations par coordonnées. Sans plan,
+il utilise la grille historique avec les huit directions.
+Voir le [découpage des lots](plan-grille-personnalisable.md).
+
+### Édition et changement de format
+
+Le modèle `initiation` et le brouillon classique restent en schéma 1. Le
+modèle `plan` crée un brouillon 4 × 6 vide en schéma 2. Le module pur
+`editeur/contrat-plan.js`, réexporté par `server/plan-enquete.js`, est commun
+au dépôt et à l’atelier. L’atelier conserve la source native dans son état.
+Les valeurs par défaut de l’affichage et la fiche interne du moteur
+ne servent jamais de format de conversion.
+
+Ouvrir une enquête, sélectionner une case ou éditer ses textes conserve le
+format courant. Le premier changement effectif des dimensions ou des placements
+convertit une enquête classique en schéma 2. La sauvegarde envoie la révision
+de la dernière source lue. Une révision obsolète est refusée (409), tout comme
+un retour du schéma 2 au schéma 1 (400). Sur une enquête prête, seul un
+enregistrement explicite remet l’enquête en brouillon. Dupliquer d’abord
+permet de conserver une version jouable. Le dépôt vérifie la limite de
+1 500 000 octets sur le JSON UTF-8 final, indentation et saut de ligne compris.
+Un dépassement renvoie 413 et conserve la dernière version enregistrée.
+
+Retirer une case enlève uniquement son placement. Cette réserve préserve les
+textes, objets, actions et hooks sans ajouter de champ au contrat. Pour activer
+le brouillon, replacer le personnage et chaque zone. Une zone retirée peut
+aussi être supprimée après confirmation, une fois déplacés ses objets et
+corrigés ses verrous, contextes et hooks. Une zone sans objet est valide.
+
 ### Liens et règles entre objets
 
 | Champ | Relation et effet |
 | --- | --- |
-| `zones[direction].objetsCaches` | Référence les clés de `objets`. `fouiller` révèle leurs **noms** à l'interprète et au joueur, sans les examiner. |
+| `zones[reference].objetsCaches` | Référence les clés de `objets`. `fouiller` révèle leurs **noms** à l'interprète et au joueur, sans les examiner. |
 | `objets[id].observations` | Détails d’ambiance approuvés, alternés lors des examens répétés. Ils ne doivent contenir ni indice verrouillé ni fait inventé. |
 | `objets[id].limites` | Réponses prudentes facultatives, ajoutées lorsque l’angle de la question (`date`, `cause`, `identite`, etc.) ne peut pas être établi. |
 | `objets[id].ramassable` | Autorise `ramasser`, qui place l’objet dans le sac. Seul un objet du sac peut être `donner` au personnage. |
@@ -293,10 +422,9 @@ des flags est identique.
    `/api/enquetes/:id/scenario` et le catalogue de l'interprète ne divulguent aucun secret.
 
 Pour créer une autre enquête, lancez `npm run editor` puis ouvrez
-`http://127.0.0.1:3000/editeur/`. L'atelier peut démarrer un brouillon vide ou
+`http://127.0.0.1:3001/editeur/`. L'atelier peut démarrer un brouillon vide ou
 dupliquer Hélène. Il enregistre le JSON privé et les images dans des dossiers
-propres à l'enquête. Un brouillon complet peut être prévisualisé ; une enquête
-activée apparaît dans la sélection du jeu. Les reçus de partie sont liés à
+propres à l'enquête. Les reçus de partie sont liés à
 l'identifiant et à la révision du JSON, et une modification demande une nouvelle
 partie de test.
 
@@ -314,8 +442,8 @@ vus/entendus. Cette forme n'existe pas encore dans le JSON versionné : aujourd'
 elle est répartie entre `declencheurs`, `preconditions`, `connaissances` et
 `pistesInterrogatoire`.
 
-La première version fonctionne localement avec une pièce 3 × 3 et un seul
-interlocuteur central. Les évolutions suivantes restent possibles :
+Le jeu fonctionne localement avec un seul plan et un interlocuteur.
+Les évolutions suivantes restent possibles.
 
 - plusieurs personnages ou plusieurs lieux dans une même enquête ;
 - davantage d'émotions ou de représentations du personnage ;
