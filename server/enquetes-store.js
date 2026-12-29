@@ -5,7 +5,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { copyFile, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ID_SUR, DIRECTIONS, VERSION_SCHEMA, validerEnquete } from "./enquetes-schema.js";
+import { ID_SUR, DIRECTIONS, VERSION_SCHEMA, estFormatHistorique, validerEnquete } from "./enquetes-schema.js";
+import { normaliserPlan } from "./plan-enquete.js";
 import { appliquerModeleInitiation } from "./modele-initiation.js";
 
 const BASE = fileURLToPath(new URL("../", import.meta.url));
@@ -116,7 +117,7 @@ function brouillonVide(id) {
 }
 
 export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_DEFAUT } = {}) {
-  async function lireFichier(id) {
+  async function lireSource(id) {
     verifierId(id);
     const fichier = id === "helene" ? HELENE : join(racine, id, "scenario.json");
     if (id !== "helene") await noeudSur(join(racine, id), "dossier");
@@ -126,8 +127,27 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     try { enquete = JSON.parse(await readFile(fichier, "utf8")); }
     catch { throw erreur(400, "JSON d'enquête invalide."); }
     verifierJson(enquete);
-    if (enquete?.id !== id || enquete?.schemaVersion !== VERSION_SCHEMA) throw erreur(400, "Métadonnées d'enquête invalides.");
+    if (enquete?.id !== id) throw erreur(400, "Métadonnées d'enquête invalides.");
     return enquete;
+  }
+
+  // Jeu, aperçu et écritures restent sur le contrat historique, y compris
+  // pour les brouillons et les contrôles de révision avant remplacement.
+  async function lireFichier(id) {
+    const enquete = await lireSource(id);
+    if (!estFormatHistorique(enquete)) throw erreur(400, "Format incompatible avec la grille historique.");
+    return enquete;
+  }
+
+  // Lecture privée seulement. La révision décrit toujours la source sur disque.
+  async function lirePlan(id) {
+    const source = await lireSource(id);
+    try {
+      return { enquete: normaliserPlan(source), revision: revision(source) };
+    } catch (cause) {
+      if (cause instanceof TypeError) throw erreur(400, cause.message);
+      throw cause;
+    }
   }
 
   async function imagesDisponibles(enquete) {
@@ -334,5 +354,5 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     return `/images/enquetes/${id}/${nom}`;
   }
 
-  return { lister, lire, creer, enregistrer: serialiser(enregistrer), activer: serialiser(activer), ajouterImage, verifier };
+  return { lister, lire, lirePlan, creer, enregistrer: serialiser(enregistrer), activer: serialiser(activer), ajouterImage, verifier };
 }

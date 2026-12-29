@@ -6,6 +6,11 @@ export const VERSION_SCHEMA = 1;
 export const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
 export const ID_SUR = /^[a-z][a-z0-9_-]{0,63}$/;
 
+export function estFormatHistorique(enquete) {
+  return enquete?.schemaVersion === VERSION_SCHEMA &&
+    !Object.hasOwn(enquete, "plan") && !Object.hasOwn(enquete, "personnages");
+}
+
 const EST_OBJET = (valeur) => valeur !== null && typeof valeur === "object" && !Array.isArray(valeur);
 const ACTIONS_OBJET = new Set(["examiner", "ramasser", "donner"]);
 const ANGLES_OBSERVATION = new Set(["aspect", "date", "cause", "identite", "autre"]);
@@ -127,7 +132,7 @@ export function validerEnquete(enquete, { complete = true } = {}) {
   };
 
   if (!EST_OBJET(enquete)) return { erreurs: [{ path: "", message: "Enquête invalide." }], avertissements };
-  if (enquete.schemaVersion !== VERSION_SCHEMA) erreur("schemaVersion", `Version attendue : ${VERSION_SCHEMA}.`);
+  if (!estFormatHistorique(enquete)) erreur("schemaVersion", `Version attendue : ${VERSION_SCHEMA}.`);
   if (typeof enquete.id !== "string" || !ID_SUR.test(enquete.id)) erreur("id", "Identifiant invalide.");
   if (enquete.statut !== "brouillon" && enquete.statut !== "prete") erreur("statut", "Statut invalide.");
   if (!complete) return { erreurs, avertissements };

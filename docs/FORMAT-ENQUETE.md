@@ -63,7 +63,7 @@ Une enquête est un JSON privé sous `data/enquetes/<id>/scenario.json`. Les
 identifiants sont des chaînes stables, sans traduction ; les libellés et les
 textes affichés sont distincts. `server/enquetes-schema.js` valide les champs
 et leurs références avant l'activation ; un brouillon incomplet peut être
-enregistré. Les types ci-dessous décrivent le contrat d'auteur.
+enregistré. Les types ci-dessous décrivent le contrat d'auteur du schéma 1.
 
 ```ts
 type Id = string;
@@ -140,6 +140,83 @@ type Debrief = {
   rangs: { seuil: number; titre: string }[];
 };
 ```
+
+### Schéma 2 du plan, en lecture privée
+
+Le schéma 1 décrit la grille fixe du jeu et de l’atelier actuels. Le schéma 2
+introduit un plan explicite. Une extension facultative du schéma 1 aurait permis
+à un lecteur ancien de reconstruire les huit directions et de perdre des
+placements à la sauvegarde. Les champs racine `plan` et `personnages` sont donc
+réservés au schéma 2. Les versions inconnues et les mélanges sont refusés.
+
+Extrait privé d’un scénario de schéma 2, limité aux champs utiles au plan.
+La zone vide reste une entité à part entière. Les 22 autres cases restent libres.
+
+```json
+{
+  "schemaVersion": 2,
+  "id": "musee",
+  "statut": "brouillon",
+  "personnages": { "camille": { "nom": "Camille" } },
+  "zones": { "bureau": { "nom": "Bureau", "objetsCaches": [] } },
+  "plan": {
+    "colonnes": 4,
+    "lignes": 6,
+    "placements": [
+      { "type": "personnage", "reference": "camille", "x": 3, "y": 5 },
+      { "type": "zone", "reference": "bureau", "x": 1, "y": 0 }
+    ]
+  }
+}
+```
+
+- Chaque axe mesure de 1 à 64 cases entières. Cette borne technique limite à
+  4 096 cases le travail d’un futur affichage dense, même pour un JSON presque
+  vide. L’interface pourra proposer une plage plus étroite. Le dépôt conserve
+  ses plafonds de taille et de complexité du JSON.
+- L’origine `(0, 0)` est en haut à gauche. Les entiers `x` et `y` augmentent
+  vers la droite et vers le bas et restent strictement inférieurs à `colonnes`
+  et `lignes` respectivement. Chaque case occupée apparaît une seule fois.
+  Un placement contient exactement les quatre champs illustrés.
+- Le couple `(type, reference)` désigne une seule entrée du dictionnaire
+  correspondant. Il ne peut être placé qu’une fois. Les clés suivent
+  `[a-z][a-z0-9_-]{0,63}`, hors clés JSON interdites du dépôt. Les huit
+  directions historiques restent valides comme clés opaques de zone.
+  Déplacer une zone change seulement ses coordonnées. Ainsi, `fouiller:N`
+  et `zone:N` continuent de viser la même zone après déplacement.
+- Le dictionnaire `personnages` contient au plus un personnage. Sa clé suffit
+  à l’identifier. Le champ racine `personnage` et le champ `id` imbriqué dans
+  chaque personnage sont interdits. Un plan complet exige un personnage et le
+  placement de toutes les entités déclarées. Seul un `brouillon` peut omettre
+  le personnage ou laisser des entités en attente. Les deux dictionnaires et
+  la liste de placements restent obligatoires en schéma 2, même vides.
+- `normaliserPlan` dans `server/plan-enquete.js` adapte le schéma 1 ou vérifie
+  la structure d’un plan 2. Il conserve les autres données privées, y compris
+  médias, actions et hooks. Pour le schéma 1, les rangées sont `NO N NE`,
+  `O personnage E`, `SO S SE`. Si le personnage existe sans identifiant,
+  sa clé devient `laurent`, comme dans le moteur. Les absences dans un
+  brouillon laissent des trous. Une enquête 1 prête exige les huit directions.
+
+| Opération du dépôt | Schéma 1 | Schéma 2 |
+| --- | --- | --- |
+| `lirePlan(id)`, serveur uniquement, brouillons inclus | Adaptation en mémoire vers 2 | Lecture et contrôle structurel |
+| `lire`, catalogues, duplication, diagnostic de jouabilité et images | Fonctionnement historique | Refus ou exclusion des listes |
+| Création, sauvegarde et activation dans l’atelier | Disponibles selon les contrôles habituels | Indisponibles |
+| Aperçu, lancement et API joueur | Disponibles selon les contrôles habituels | Indisponibles, même avec `statut: "prete"` |
+
+`lirePlan` renvoie `{ enquete, revision }` sans écrire sur disque. La révision
+est celle du JSON source canonique avant conversion. Elle reste indépendante
+de la version de format et des données de progression du joueur. Aucun retour
+automatique vers le schéma 1 n’est prévu.
+
+**Suite du chantier.** Le lot 2 devra vérifier les contenus, les références
+narratives et les médias avant d’ouvrir la vue publique. La recherche des
+actions atteignables dans `enquetes-schema.js` parcourt encore les directions.
+Les scènes, la mémoire et les hooks doivent suivre les clés stables. La projection
+publique et le service des images devront lire les portraits dans la collection.
+L’atelier devra adapter ses diagnostics, son état, sa génération d’objets et ses
+formulaires, puis le jeu et l’aperçu devront rendre les cases libres.
+Voir le [découpage des lots](plan-grille-personnalisable.md).
 
 ### Liens et règles entre objets
 
