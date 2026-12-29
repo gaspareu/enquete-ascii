@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import { scenario as scenarioHistorique } from "../data/scenario.js";
 import { creerDepotEnquetes } from "./enquetes-store.js";
-import { estFormatHistorique } from "./enquetes-schema.js";
 import { creerRouteurEditeur } from "./editeur.js";
 import { creerRouteur } from "./chat.js";
 
@@ -74,15 +73,13 @@ export function creerApplication({
     }
   });
 
-  async function scenarioJouable(id) {
-    const { enquete, revision } = await depot.lire(id, { inclureBrouillons: mode === "editeur" });
-    if (mode === "editeur" && (!estFormatHistorique(enquete) || (await depot.verifier(id)).erreurs.length > 0)) return null;
-    return { enquete, revision };
+  function scenarioJouable(id) {
+    return depot.lire(id, { apercu: mode === "editeur" });
   }
 
   app.get("/jouer/:id", async (req, res) => {
     try {
-      if (!estFormatHistorique((await scenarioJouable(req.params.id))?.enquete)) return repondreIntrouvable(res);
+      await scenarioJouable(req.params.id);
       return res.sendFile(join(publicDir, "index.html"));
     } catch {
       return repondreIntrouvable(res);
@@ -96,7 +93,6 @@ export function creerApplication({
     } catch {
       return repondreIntrouvable(res);
     }
-    if (!resultat) return repondreIntrouvable(res);
     const { enquete, revision } = resultat;
     const cle = `${enquete.id}:${revision}`;
     let routeur = routeurs.get(cle);

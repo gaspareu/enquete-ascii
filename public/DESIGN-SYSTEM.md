@@ -67,7 +67,8 @@ qu'une valeur arbitraire. Gouttières de la grille de jeu : `--esp-md`.
   marge ni bordure interne, et sont affichées sans lissage (`image-rendering:
   pixelated`).
 - **Mode mobile** : sous `48rem`, la grille devient une colonne : scène, dialogue,
-  puis plan et sac côte à côte. La scène conserve le ratio
+  puis plan et sac. Ils restent côte à côte sur la grille classique. Un plan libre
+  occupe toute la largeur au-dessus du sac. La scène conserve le ratio
   `--ratio-scene-mobile`, calé sur les illustrations les plus larges : le portrait
   entier ou l'illustration utilise donc toute la hauteur de scène, sans recadrage.
   Le dialogue reçoit sa propre piste minimale

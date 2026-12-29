@@ -1,7 +1,7 @@
 # Enquête ASCII — framework d'enquêtes conversationnelles
 
 Outil de création d'enquêtes web rétro en français, actuellement local. Chaque
-enquête définit une pièce en plan 3 × 3, huit zones, un interlocuteur, des objets, des faits de
+enquête définit un plan personnalisable, des zones à fouiller, un interlocuteur, des objets, des faits de
 progression et un débrief. L'affaire d'Hélène reste l'exemple fourni. Le
 dialogue est généré par Claude et le personnage ne reçoit que les connaissances
 que les actions du joueur ont réellement révélées.
@@ -102,9 +102,11 @@ l’original. Seul un enregistrement manuel la remet en brouillon.
 Dans l’atelier, ouvrez **Bien commencer** pour passer de la vérité de l’histoire
 aux indices, aux révélations et au test. Renseignez les sections, puis utilisez
 **Enregistrer**, **Vérifier l'enquête** et **Prévisualiser la partie**.
-Une enquête complète peut être marquée **prête**. Le catalogue joueur et
-l’aperçu restent réservés aux grilles classiques jusqu’au lot 4. Cela ne crée pas encore un lien de partage
-web privé. Hélène est en lecture seule, mais duplicable.
+L’aperçu ouvre le même plan que le jeu dans un nouvel onglet. Les cases
+libres conservent leur place et seules les destinations sont cliquables.
+Sur les grands plans, faites défiler la grille pour atteindre les bords.
+Choisissez **Marquer prête** pour que l’enquête apparaisse au catalogue local.
+Les brouillons restent privés. Le partage web n’est pas encore disponible. Hélène est en lecture seule, mais duplicable.
 Les portraits et les illustrations sont facultatifs : sans image, le jeu affiche
 le visage ASCII et la description de la zone.
 

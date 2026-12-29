@@ -55,7 +55,7 @@ test("projette les seuls champs publics du plan et conserve la révision source"
     "personnages", "personnalite", "hooksHistoire", "faitsHistoire", "conditionsActions", "connaissances"]) {
     expect(text).not.toContain(secret);
   }
-  expect((await jeu.get("/api/enquetes")).body.enquetes.map(e => e.id)).not.toContain("musee");
+  expect((await jeu.get("/api/enquetes")).body.enquetes.map(e => e.id)).toContain("musee");
   expect(await readFile(fichier, "utf8")).toBe(JSON.stringify(source));
 });
 
@@ -78,6 +78,7 @@ test("contrôle le plan et le récit avant la publication", async () => {
     modifier(invalide);
     expect(validerEnquete(invalide).erreurs.length, String(modifier)).toBeGreaterThan(0);
     await publier(invalide);
+    await jeu.get("/jouer/musee").expect(404);
     await jeu.get(api + "/scenario").expect(404);
   }
 });
@@ -90,6 +91,7 @@ test("vérifie les portraits et les illustrations et réserve les images non ré
   await publier(source);
   await mkdir(join(imagesDir, "musee"), { recursive: true });
   for (const nom of ["portrait.png", "bureau.png"]) {
+    await jeu.get("/jouer/musee").expect(404);
     await jeu.get(api + "/scenario").expect(404);
     await writeFile(join(imagesDir, "musee", nom), "image");
   }

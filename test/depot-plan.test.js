@@ -32,7 +32,7 @@ test("lit Hélène et une enquête d’auteur sans changer la révision, le fich
   expect(await readFile(fichier)).toEqual(original);
 });
 
-test.each(["prete", "brouillon"])("ouvre le fichier 2 (%s) dans l’atelier et protège les lancements historiques", async statut => {
+test.each(["prete", "brouillon"])("ouvre le fichier 2 (%s) dans l’atelier et réserve le lancement des brouillons à l’atelier", async statut => {
   const { depot, fichier, jeu, enquete } = await preparer();
   const convertie = (await depot.lirePlan("musee")).enquete;
   const source = { ...convertie, statut, plan: { ...convertie.plan, colonnes: 4, lignes: 6 } };
@@ -41,16 +41,23 @@ test.each(["prete", "brouillon"])("ouvre le fichier 2 (%s) dans l’atelier et p
   const lecture = await depot.lirePlan("musee");
   expect(lecture.enquete).toEqual(source);
   expect((await depot.lister({ inclureBrouillons: true })).map(e => e.id)).toContain("musee");
-  expect((await depot.lister()).map(e => e.id)).not.toContain("musee");
+  expect((await depot.lister()).some(e => e.id === "musee")).toBe(statut === "prete");
   expect(await depot.lire("musee", { inclureBrouillons: true })).toEqual(lecture);
   if (statut === "brouillon") await expect(depot.lire("musee")).rejects.toMatchObject({ status: 404 });
   await expect(depot.enregistrer("musee", enquete, lecture.revision)).rejects.toMatchObject({ status: 400 });
 
   expect((await depot.creer({ id: "copie", sourceId: "musee" })).enquete).toEqual({ ...source, id: "copie", statut: "brouillon" });
-  await request(jeu).get("/jouer/musee").expect(404);
+  await request(jeu).get("/jouer/musee").expect(statut === "prete" ? 200 : 404);
   await request(jeu).get("/api/enquetes/musee/scenario").expect(statut === "prete" ? 200 : 404);
   const atelier = creerApplication({ mode: "editeur", depotEnquetes: depot, motDePasseAtelier: "phrase-locale-de-test" });
-  await request(atelier).get("/jouer/musee").auth("auteur", "phrase-locale-de-test").expect(404);
+  await request(atelier).get("/jouer/musee").expect(401);
+  const api = request.agent(atelier).auth("auteur", "phrase-locale-de-test");
+  await api.get("/jouer/musee").expect(200);
+  const vue = await api.get("/api/enquetes/musee/scenario").expect(200);
+  expect(vue.body.plan).toEqual(source.plan);
+  expect(vue.body.personnage.id).toBe("camille");
+  expect(vue.body.revision).toBe(lecture.revision);
+  expect(vue.body).not.toHaveProperty("personnages");
   expect(await readFile(fichier, "utf8")).toBe(original);
 });
 
@@ -73,6 +80,7 @@ test("crée un plan vide, contrôle les révisions, les images et l’activation
   const base = "/api/editeur/enquetes";
   const vide = await api.post(base).send({ id: "vide", modele: "plan" }).expect(201);
   expect(vide.body.enquete).toMatchObject({ schemaVersion: 2, zones: {}, personnages: {}, plan: { placements: [] } });
+  await api.get("/jouer/vide").expect(404);
   await api.post(base + "/vide/activation").set("X-Editor-Revision", vide.body.revision).send({}).expect(422);
   const url = base + "/musee";
   const source = (await depot.lirePlan("musee")).enquete;
@@ -83,6 +91,7 @@ test("crée un plan vide, contrôle les révisions, les images et l’activation
   expect((await api.get(url).expect(200)).body.enquete).toEqual(source);
   await api.put(url).set("X-Editor-Revision", revision).send(source).expect(409);
   expect((await api.post(url + "/validation").send({})).body.erreurs[0].path).toBe("images");
+  await api.get("/jouer/musee").expect(404);
   await api.post(url + "/images?nom=portrait.png").type("png").send(Buffer.from([137,80,78,71,13,10,26,10])).expect(200);
   expect((await api.post(url + "/validation").send({})).body.erreurs).toEqual([]);
   await request(jeu).get("/api/enquetes/musee/scenario").expect(404);

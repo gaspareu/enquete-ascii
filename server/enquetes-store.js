@@ -179,13 +179,13 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     return absentes;
   }
 
-  async function lire(id, { inclureBrouillons = false } = {}) {
+  async function lire(id, { inclureBrouillons = false, apercu = false } = {}) {
     if (inclureBrouillons) {
       const enquete = await lireFichier(id);
       return { enquete, revision: revision(enquete) };
     }
     const source = await lireSource(id);
-    if (source.statut !== "prete") throw erreur(404, "Enquête introuvable.");
+    if (!apercu && source.statut !== "prete") throw erreur(404, "Enquête introuvable.");
     const { enquete, diagnostic } = preparerScenario(source);
     if (diagnostic.erreurs.length || (await imagesDisponibles(enquete)).length) {
       throw erreur(404, "Enquête introuvable.");
@@ -221,8 +221,6 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     for (const id of ids) {
       try {
         const { enquete, revision: empreinte } = await lire(id, { inclureBrouillons });
-        // Le catalogue ouvre le rendu 3 × 3, jusqu’au lot 4.
-        if (!inclureBrouillons && !estFormatHistorique(enquete)) continue;
         items.push({ id, ...(inclureBrouillons && { schemaVersion: enquete.schemaVersion }), titre: enquete.titre, intro: enquete.intro, statut: enquete.statut, revision: empreinte });
       } catch (cause) { if (![400, 404, 413].includes(cause.status)) throw cause; }
     }

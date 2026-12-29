@@ -104,7 +104,7 @@ function rendreTableau() {
     carte.append(element("span", enquete.statut === "prete" ? "Prête" : "Brouillon", "badge"));
     const actions = element("div", "", "actions");
     actions.append(bouton("Ouvrir", "ouvrir", { id: enquete.id }), bouton("Dupliquer", "dupliquer", { id: enquete.id }));
-    if (enquete.statut === "prete" && enquete.schemaVersion !== 2) {
+    if (enquete.statut === "prete") {
       const lien = element("a", "Jouer"); lien.href = `/jouer/${encodeURIComponent(enquete.id)}`; actions.append(lien);
     }
     carte.append(actions); cartes.append(carte);
@@ -127,7 +127,6 @@ function rendreAtelier() {
   const enregistrerBouton = bouton("Enregistrer", "enregistrer");
   enregistrerBouton.disabled = !etat.sale || enquete.id === LECTURE_SEULE;
   actions.append(bouton("Mes enquêtes", "tableau"), enregistrerBouton, bouton("Vérifier", "valider"), bouton("Tester", "apercu"));
-  if (enquete.schemaVersion === 2) actions.lastChild.disabled = true;
   barre.append(actions);
   racine.append(barre, rendreGuideAuteur(application.querySelector(".guide-auteur")?.open));
   const onglets = element("nav", "", "onglets");

@@ -202,7 +202,8 @@ La zone vide reste une entité à part entière. Les 22 autres cases restent lib
 | `lirePlan(id)`, serveur uniquement, brouillons inclus | Adaptation en mémoire vers 2 | Lecture et contrôle structurel |
 | `lire(id)` pour le jeu, API par identifiant et images référencées | Enquêtes prêtes et valides | Enquêtes prêtes et valides |
 | `lire(id, { inclureBrouillons: true })`, duplication, diagnostic et écritures de l’atelier | Disponibles | Disponibles sur la source privée |
-| Catalogue joueur, aperçu et lancement HTML `/jouer/:id` | Disponibles selon les contrôles habituels | Indisponibles avant adaptation du rendu |
+| Catalogue joueur et lancement HTML `/jouer/:id` | Enquêtes prêtes et valides | Enquêtes prêtes et valides |
+| Aperçu authentifié avec `lire(id, { apercu: true })` | Brouillons complets et enquêtes prêtes | Brouillons complets et enquêtes prêtes |
 
 `lirePlan` et `lire` renvoient `{ enquete, revision }` sans écrire sur disque.
 La révision porte sur le JSON source canonique avant adaptation. Les reçus
@@ -237,8 +238,10 @@ envoyer par exemple à `POST /api/enquetes/:id/tour` le corps suivant.
 }
 ```
 
-Le lot 4 ouvrira les liens du
-catalogue après adaptation du jeu et de l’aperçu au plan public.
+Le mode éditeur active l’aperçu après authentification. La préparation du
+scénario et les contrôles du récit et des médias sont communs au jeu et à
+l’aperçu. Le navigateur place les destinations par coordonnées. Sans plan,
+il utilise la grille historique avec les huit directions.
 Voir le [découpage des lots](plan-grille-personnalisable.md).
 
 ### Édition et changement de format
@@ -436,8 +439,8 @@ vus/entendus. Cette forme n'existe pas encore dans le JSON versionné : aujourd'
 elle est répartie entre `declencheurs`, `preconditions`, `connaissances` et
 `pistesInterrogatoire`.
 
-La première version fonctionne localement avec une pièce 3 × 3 et un seul
-interlocuteur central. Les évolutions suivantes restent possibles :
+Le jeu fonctionne localement avec un seul plan et un interlocuteur.
+Les évolutions suivantes restent possibles.
 
 - plusieurs personnages ou plusieurs lieux dans une même enquête ;
 - davantage d'émotions ou de représentations du personnage ;

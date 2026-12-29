@@ -36,6 +36,9 @@
   --hauteur-modale-max: 90vh;
   --opacite-desactive: 0.5;
   --ratio-scene-mobile: 1.607;
+  --largeur-case-min: clamp(4rem, calc((100% - 3 * var(--esp-xs)) / 4), 6rem);
+  --hauteur-case-min: 3rem;
+  --hauteur-plan-max: 48vh;
   --hauteur-dialogue-desktop: 18rem;
   --hauteur-saisie-min: 2.8rem;
   --hauteur-saisie-max: 6rem;
