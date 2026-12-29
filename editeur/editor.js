@@ -8,7 +8,8 @@ import { preparerDemandeGeneration } from "./generation.js";
 import { actualiserContexte } from "./contexte.js";
 import { brancherNavigationOnglets, ONGLETS } from "./onglets.js";
 import { bouton, element, titre, zoneAide } from "./ui.js";
-import { rendreCadre, rendreObjets, rendrePiece } from "./sections-scene.js";
+import { rendrePiece } from "./vue-plan.js";
+import { rendreCadre, rendreObjets } from "./sections-scene.js";
 import { rendreProgression } from "./sections-progression.js";
 import { rendreDebrief, rendreDialogue, rendreTester } from "./sections-texte.js";
 
@@ -42,7 +43,9 @@ function changerEnquete(enquete, revision = "", sale = false) {
   initialiser();
   etat.resultats = null;
   etat.onglet = "cadre";
+  etat.position = null;
   etat.direction = "N";
+  etat.deplacement = null;
   etat.objet = "";
   etat.generation = { ouverte: false, direction: "N", nombre: "3", instruction: "", enCours: false };
   rendre();
@@ -88,10 +91,10 @@ function rendreTableau() {
   const choix = element("div", "", "champ");
   const labelModele = element("label", "Point de départ"); labelModele.htmlFor = "nouveau-modele";
   const modele = element("select"); modele.id = "nouveau-modele";
-  for (const [valeur, libelle] of [["initiation", "Une enquête courte à personnaliser"], ["", "Un brouillon vide"]]) {
+  for (const [valeur, libelle] of [["initiation", "Une enquête courte à personnaliser"], ["", "Grille classique 3 × 3 à compléter"], ["plan", "Grille vide 4 × 6 personnalisable"]]) {
     const option = element("option", libelle); option.value = valeur; modele.append(option);
   }
-  choix.append(labelModele, modele, zoneAide("Le modèle contient un personnage, deux indices et une révélation. Sa création n’utilise pas l’IA ; le dialogue en partie nécessite la configuration du serveur."));
+  choix.append(labelModele, modele, zoneAide("L’enquête courte contient un personnage, deux indices et une révélation. Sa création n’utilise pas l’IA ; le dialogue en partie nécessite la configuration du serveur."));
   formulaire.append(titre("Nouvelle enquête", 3), champ, choix, bouton("Créer l’enquête", "creer"));
   page.append(formulaire);
   const cartes = element("div", "", "cartes");
@@ -101,7 +104,7 @@ function rendreTableau() {
     carte.append(element("span", enquete.statut === "prete" ? "Prête" : "Brouillon", "badge"));
     const actions = element("div", "", "actions");
     actions.append(bouton("Ouvrir", "ouvrir", { id: enquete.id }), bouton("Dupliquer", "dupliquer", { id: enquete.id }));
-    if (enquete.statut === "prete") {
+    if (enquete.statut === "prete" && enquete.schemaVersion !== 2) {
       const lien = element("a", "Jouer"); lien.href = `/jouer/${encodeURIComponent(enquete.id)}`; actions.append(lien);
     }
     carte.append(actions); cartes.append(carte);
@@ -124,6 +127,7 @@ function rendreAtelier() {
   const enregistrerBouton = bouton("Enregistrer", "enregistrer");
   enregistrerBouton.disabled = !etat.sale || enquete.id === LECTURE_SEULE;
   actions.append(bouton("Mes enquêtes", "tableau"), enregistrerBouton, bouton("Vérifier", "valider"), bouton("Tester", "apercu"));
+  if (enquete.schemaVersion === 2) actions.lastChild.disabled = true;
   barre.append(actions);
   racine.append(barre, rendreGuideAuteur(application.querySelector(".guide-auteur")?.open));
   const onglets = element("nav", "", "onglets");
@@ -141,7 +145,7 @@ function rendreAtelier() {
   racine.append(onglets);
   let section;
   switch (etat.onglet) {
-    case "piece": section = rendrePiece(enquete, etat.direction, etat.generation, enquete.id === LECTURE_SEULE); break;
+    case "piece": section = rendrePiece(enquete, { etat, rendre, modifier, lectureSeule: enquete.id === LECTURE_SEULE }); break;
     case "objets": section = rendreObjets(enquete, etat.objet); break;
     case "progression": section = rendreProgression(enquete, etat.modeGraphe); break;
     case "dialogue": section = rendreDialogue(enquete); break;
@@ -287,17 +291,18 @@ function supprimerObjet(id) {
 }
 
 function placerObjet(id, direction) {
-  let copie = etat.enquete;
+  const copie = structuredClone(etat.enquete);
   const zones = copie.zones ?? {};
   for (const [cle, zone] of Object.entries(zones)) {
     const objets = (Array.isArray(zone?.objetsCaches) ? zone.objetsCaches : []).filter((item) => item !== id);
     if (cle === direction) objets.push(id);
-    copie = mettreAJour(copie, ["zones", cle, "objetsCaches"], objets);
+    zone.objetsCaches = objets;
   }
   if (direction && !Object.hasOwn(zones, direction)) {
-    copie = mettreAJour(copie, ["zones", direction, "objetsCaches"], [id]);
+    if (copie.schemaVersion === 2) throw new Error("Zone introuvable.");
+    return modifier(mettreAJour(copie, ["zones", direction, "objetsCaches"], [id]), true);
   }
-  modifier(copie, true);
+  modifier({ ...copie, statut: "brouillon" }, true);
 }
 
 async function genererObjetsDansZone() {
@@ -315,7 +320,7 @@ async function genererObjetsDansZone() {
     const { objets } = await api(`/api/editeur/enquetes/${encodeURIComponent(id)}/generation-objets`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(demande),
     });
-    if (etat.session !== session || etat.enquete?.id !== id) return;
+    if (etat.session !== session || etat.enquete?.id !== id || generation !== etat.generation) return;
     const suivant = ajouterObjetsGeneres(etat.enquete, direction, objets);
     generation.ouverte = false;
     modifier(suivant, true);
@@ -355,10 +360,12 @@ function gererChangement(event) {
       if (!["image/png", "image/jpeg", "image/webp"].includes(fichier.type)) throw new Error("Format d’image non pris en charge.");
       const nom = nettoyer(fichier.name);
       const session = etat.session;
+      const source = etat.enquete;
       const { chemin } = await api(`/api/editeur/enquetes/${encodeURIComponent(etat.enquete.id)}/images?nom=${encodeURIComponent(nom)}`, {
         method: "POST", headers: { "Content-Type": fichier.type }, body: fichier,
       });
       if (etat.session !== session) return;
+      if (source !== etat.enquete && (source.schemaVersion !== etat.enquete.schemaVersion || !cible.isConnected)) throw new Error("Fiche modifiée pendant l’import. Chemin disponible — " + chemin);
       modifier(mettreAJour(etat.enquete, JSON.parse(cible.dataset.path), chemin), true);
       annoncer("Image importée. Enregistrez le brouillon pour conserver son chemin.");
     }

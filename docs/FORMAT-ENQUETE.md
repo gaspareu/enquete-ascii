@@ -143,7 +143,7 @@ type Debrief = {
 
 ### Schéma 2 du plan et API du jeu
 
-Le schéma 1 décrit la grille fixe du jeu et de l’atelier actuels. Le schéma 2
+Le schéma 1 décrit la grille classique 3 × 3. Le schéma 2
 introduit un plan explicite. Une extension facultative du schéma 1 aurait permis
 à un lecteur ancien de reconstruire les huit directions et de perdre des
 placements à la sauvegarde. Les champs racine `plan` et `personnages` sont donc
@@ -171,8 +171,8 @@ La zone vide reste une entité à part entière. Les 22 autres cases restent lib
 ```
 
 - Chaque axe mesure de 1 à 64 cases entières. Cette borne technique limite à
-  4 096 cases le travail d’un futur affichage dense, même pour un JSON presque
-  vide. L’interface pourra proposer une plage plus étroite. Le dépôt conserve
+  4 096 cases le travail d’un affichage dense, même pour un JSON presque
+  vide. Le dépôt conserve
   ses plafonds de taille et de complexité du JSON.
 - L’origine `(0, 0)` est en haut à gauche. Les entiers `x` et `y` augmentent
   vers la droite et vers le bas et restent strictement inférieurs à `colonnes`
@@ -201,8 +201,8 @@ La zone vide reste une entité à part entière. Les 22 autres cases restent lib
 | --- | --- | --- |
 | `lirePlan(id)`, serveur uniquement, brouillons inclus | Adaptation en mémoire vers 2 | Lecture et contrôle structurel |
 | `lire(id)` pour le jeu, API par identifiant et images référencées | Enquêtes prêtes et valides | Enquêtes prêtes et valides |
-| `lire(id, { inclureBrouillons: true })`, duplication, diagnostic et écritures de l’atelier | Disponibles selon les contrôles habituels | Indisponibles |
-| Catalogues, aperçu et lancement HTML `/jouer/:id` | Disponibles selon les contrôles habituels | Indisponibles avant adaptation du rendu |
+| `lire(id, { inclureBrouillons: true })`, duplication, diagnostic et écritures de l’atelier | Disponibles | Disponibles sur la source privée |
+| Catalogue joueur, aperçu et lancement HTML `/jouer/:id` | Disponibles selon les contrôles habituels | Indisponibles avant adaptation du rendu |
 
 `lirePlan` et `lire` renvoient `{ enquete, revision }` sans écrire sur disque.
 La révision porte sur le JSON source canonique avant adaptation. Les reçus
@@ -237,9 +237,32 @@ envoyer par exemple à `POST /api/enquetes/:id/tour` le corps suivant.
 }
 ```
 
-Le lot 3 fera évoluer les outils auteur. Le lot 4 ouvrira les liens du
+Le lot 4 ouvrira les liens du
 catalogue après adaptation du jeu et de l’aperçu au plan public.
 Voir le [découpage des lots](plan-grille-personnalisable.md).
+
+### Édition et changement de format
+
+Le modèle `initiation` et le brouillon classique restent en schéma 1. Le
+modèle `plan` crée un brouillon 4 × 6 vide en schéma 2. Le module pur
+`editeur/contrat-plan.js`, réexporté par `server/plan-enquete.js`, est commun
+au dépôt et à l’atelier. L’atelier conserve la source native dans son état.
+Les valeurs par défaut de l’affichage et la fiche interne du moteur
+ne servent jamais de format de conversion.
+
+Ouvrir une enquête, sélectionner une case ou éditer ses textes conserve le
+format courant. Le premier changement effectif des dimensions ou des placements
+convertit une enquête classique en schéma 2. La sauvegarde envoie la révision
+de la dernière source lue. Une révision obsolète est refusée (409), tout comme
+un retour du schéma 2 au schéma 1 (400). Sur une enquête prête, seul un
+enregistrement explicite remet l’enquête en brouillon. Dupliquer d’abord
+permet de conserver une version jouable.
+
+Retirer une case enlève uniquement son placement. Cette réserve préserve les
+textes, objets, actions et hooks sans ajouter de champ au contrat. Pour activer
+le brouillon, replacer le personnage et chaque zone. Une zone retirée peut
+aussi être supprimée après confirmation, une fois déplacés ses objets et
+corrigés ses verrous, contextes et hooks. Une zone sans objet est valide.
 
 ### Liens et règles entre objets
 
@@ -393,10 +416,9 @@ des flags est identique.
    `/api/enquetes/:id/scenario` et le catalogue de l'interprète ne divulguent aucun secret.
 
 Pour créer une autre enquête, lancez `npm run editor` puis ouvrez
-`http://127.0.0.1:3000/editeur/`. L'atelier peut démarrer un brouillon vide ou
+`http://127.0.0.1:3001/editeur/`. L'atelier peut démarrer un brouillon vide ou
 dupliquer Hélène. Il enregistre le JSON privé et les images dans des dossiers
-propres à l'enquête. Un brouillon complet peut être prévisualisé ; une enquête
-activée apparaît dans la sélection du jeu. Les reçus de partie sont liés à
+propres à l'enquête. Les reçus de partie sont liés à
 l'identifiant et à la révision du JSON, et une modification demande une nouvelle
 partie de test.
 

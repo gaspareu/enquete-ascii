@@ -1,13 +1,15 @@
 import { optionsModele } from "./model.js";
 // Assistance à l'auteur : seules les données choisies ici sont transmises au modèle.
-import { DIRECTIONS } from "./enquetes-schema.js";
+import { DIRECTIONS, ID_SUR } from "./enquetes-schema.js";
 
 const CHAMPS = { titre: 200, intro: 3000, personnage: 200, zoneNom: 200, zoneDescription: 3000 };
 
 function estObjet(valeur) { return valeur !== null && typeof valeur === "object" && !Array.isArray(valeur); }
 
 export function validerDemandeGeneration(demande) {
-  if (!estObjet(demande) || !DIRECTIONS.includes(demande.direction) ||
+  if (!estObjet(demande) || typeof demande.direction !== "string" ||
+    (!DIRECTIONS.includes(demande.direction) && !ID_SUR.test(demande.direction)) ||
+    ["constructor", "prototype"].includes(demande.direction) ||
     !Number.isInteger(demande.nombre) || demande.nombre < 1 || demande.nombre > 8 ||
     typeof demande.instruction !== "string" || demande.instruction.length > 1000 ||
     !estObjet(demande.contexte)) {

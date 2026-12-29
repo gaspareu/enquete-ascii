@@ -1,8 +1,6 @@
-import { DIRECTIONS, PORTRAITS } from "./state.js";
+import { interlocuteur, PORTRAITS } from "./state.js";
 import { rendreAideGeneration } from "./generation.js";
 import { bouton, champ, champImage, element, groupe, titre, zoneAide } from "./ui.js";
-
-const GRILLE = [["NO", "N", "NE"], ["O", "C", "E"], ["SO", "S", "SE"]];
 
 export function rendreCadre(enquete) {
   const panneau = element("section", "", "panneau");
@@ -10,39 +8,38 @@ export function rendreCadre(enquete) {
   panneau.append(groupe(
     champ("Titre de l’enquête", ["titre"], enquete.titre, { required: true }),
     champ("Introduction du joueur", ["intro"], enquete.intro, { multiligne: true, long: true }),
-    titre("Interlocuteur", 3),
-    champ("Identifiant du personnage", ["personnage", "id"], enquete.personnage.id),
-    champ("Nom affiché", ["personnage", "nom"], enquete.personnage.nom, { required: true }),
-    champ("Visage ASCII de secours", ["personnage", "visage"], enquete.personnage.visage, { multiligne: true }),
-    champ("Personnalité et rôle privé", ["personnage", "personnalite"], enquete.personnage.personnalite, { multiligne: true, long: true }),
-    champ("Faits de base, un par ligne", ["personnage", "faitsDeBase"], enquete.personnage.faitsDeBase, { liste: true }),
-    titre("Portraits", 3),
-    ...PORTRAITS.map((emotion) => champImage(`Portrait ${emotion}`, ["personnage", "portraits", emotion], enquete.personnage.portraits?.[emotion] ?? "")),
+    champsPersonnage(enquete),
   ));
   const apercu = element("section", "", "panneau");
   apercu.append(titre("Aperçu de l’ouverture", 3), element("h3", enquete.titre || "Sans titre"), element("p", enquete.intro || "Aucune introduction"));
-  apercu.append(element("pre", enquete.personnage.visage || "[portrait à définir]", "ascii"));
+  apercu.append(element("pre", interlocuteur(enquete).fiche?.visage || "[portrait à définir]", "ascii"));
   return { principal: panneau, secondaire: apercu };
 }
 
-export function rendrePiece(enquete, direction = "N", generation = { ouverte: false }, lectureSeule = false) {
-  const selection = DIRECTIONS.includes(direction) ? direction : "N";
+export function champsPersonnage(enquete) {
+  const { fiche, chemin, id } = interlocuteur(enquete);
+  if (!fiche) return bouton("Placer le personnage sur le plan", "etape", { section: "piece" });
+  const identifiant = enquete.schemaVersion === 2 ? element("p", "Identifiant stable · " + id, "meta")
+    : champ("Identifiant du personnage", ["personnage", "id"], id);
+  return groupe(
+    titre("Interlocuteur", 3),
+    identifiant,
+    champ("Nom affiché", [...chemin, "nom"], fiche.nom, { required: true }),
+    champ("Visage ASCII de secours", [...chemin, "visage"], fiche.visage, { multiligne: true }),
+    champ("Personnalité et rôle privé", [...chemin, "personnalite"], fiche.personnalite, { multiligne: true, long: true }),
+    champ("Faits de base, un par ligne", [...chemin, "faitsDeBase"], fiche.faitsDeBase, { liste: true }),
+    titre("Portraits", 3),
+    ...PORTRAITS.map((emotion) => champImage(`Portrait ${emotion}`, [...chemin, "portraits", emotion], fiche.portraits?.[emotion] ?? "")),
+  );
+}
+
+export function champsZone(enquete, selection, generation, lectureSeule) {
   const zone = enquete.zones[selection];
-  const panneau = element("section", "", "panneau");
-  panneau.append(titre("Pièce et zones"), zoneAide("Les huit directions entourent l’interlocuteur. Choisissez une case pour éditer ses textes et ses objets cachés."));
-  const plan = element("div", "", "plan");
-  for (const ligne of GRILLE) for (const cle of ligne) {
-    if (cle === "C") plan.append(element("div", enquete.personnage.nom || "Interlocuteur", "centre"));
-    else {
-      const caseZone = bouton(`${cle} · ${enquete.zones[cle].nom || "À nommer"}`, "choisir-zone", { cle });
-      caseZone.setAttribute("aria-pressed", String(cle === selection));
-      plan.append(caseZone);
-    }
-  }
-  panneau.append(plan, titre(`Zone ${selection}`, 3));
+  const panneau = element("section");
+  panneau.append(titre("Zone · " + selection, 3));
   panneau.append(groupe(
     champ("Nom", ["zones", selection, "nom"], zone.nom),
-    champ("Article", ["zones", selection, "article"], zone.article, { choix: [["", "Choisir"], ["le", "le"], ["la", "la"], ["l'", "l’"], ["les", "les"]] }),
+    champ("Article", ["zones", selection, "article"], zone.article, { choix: [["", "Choisir"], ["le", "le"], ["la", "la"], ["l'", "l’"], ["l’", "l’"], ["les", "les"]] }),
     champ("Alias, un par ligne", ["zones", selection, "aliases"], zone.aliases, { liste: true }),
     champ("Description publique", ["zones", selection, "description"], zone.description, { multiligne: true }),
     champImage("Illustration", ["zones", selection, "illustration"], zone.illustration),
@@ -64,7 +61,7 @@ export function rendrePiece(enquete, direction = "N", generation = { ouverte: fa
   }
   cache.append(liste, rendreAideGeneration(generation, selection, lectureSeule));
   panneau.append(cache);
-  return { principal: panneau };
+  return panneau;
 }
 
 export function rendreObjets(enquete, selection) {
@@ -116,14 +113,14 @@ export function rendreObjets(enquete, selection) {
     champ("Identité inconnue", ["objets", id, "limites", "identite"], objet.limites?.identite ?? "", { multiligne: true }),
     champ("Ramassable", ["objets", id, "ramassable"], objet.ramassable, { booleen: true }),
   ));
-  const places = DIRECTIONS.filter((dir) => enquete.zones[dir].objetsCaches.includes(id));
+  const places = Object.keys(enquete.zones).filter((dir) => enquete.zones[dir].objetsCaches.includes(id));
   const deplacement = element("div", "", "champ");
   const labelZone = element("label", "Zone de l’objet"); labelZone.htmlFor = "zone-objet";
   const selectZone = element("select"); selectZone.id = "zone-objet";
   selectZone.dataset.action = "deplacer-objet";
   selectZone.dataset.cle = id;
   const sansZone = element("option", "Aucune zone"); sansZone.value = ""; selectZone.append(sansZone);
-  for (const dir of DIRECTIONS) {
+  for (const dir of Object.keys(enquete.zones)) {
     const option = element("option", `${dir} · ${enquete.zones[dir].nom || "À nommer"}`);
     option.value = dir; selectZone.append(option);
   }

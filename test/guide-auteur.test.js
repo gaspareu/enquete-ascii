@@ -21,7 +21,7 @@ test("propose un modèle et un guide navigable sans modifier ni transmettre le s
   const modele = document.getElementById("nouveau-modele");
   expect(modele.value).toBe("initiation");
   expect(document.querySelector('label[for="nouveau-modele"]')).toBeTruthy();
-  expect([...modele.options].map(({ value }) => value)).toEqual(["initiation", ""]);
+  expect([...modele.options].map(({ value }) => value)).toEqual(["initiation", "", "plan"]);
   document.getElementById("nouveau-titre").value = "Mon histoire";
   document.querySelector('[data-action="creer"]').click(); await tour();
   const creation = global.fetch.mock.calls.find(([, options]) => options?.method === "POST");

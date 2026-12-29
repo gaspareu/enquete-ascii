@@ -80,18 +80,35 @@ Créez un brouillon ou dupliquez
 l'exemple d'Hélène. Pour commencer, choisissez **Une enquête courte à personnaliser** :
 le modèle « Le médaillon disparu » contient un personnage, deux indices et une
 révélation qui exige de les avoir examinés tous les deux. Sa création ne fait
-aucun appel IA et ne nécessite aucune image. **Un brouillon vide** reste disponible.
+aucun appel IA et ne nécessite aucune image. Vous pouvez aussi choisir
+la grille classique 3 × 3 à compléter ou une **Grille vide 4 × 6 personnalisable**.
+
+Dans **Plan de l’enquête**, réglez séparément les colonnes et les lignes
+(de 1 à 64), puis cliquez sur **Appliquer**. Glissez un personnage ou une
+zone sur une case libre. Au clavier ou sur écran tactile, choisissez d’abord
+la case, puis **+ Personnage** ou **+ Zone**. Les flèches déplacent le focus
+et Entrée sélectionne la case. Sa fiche s’ouvre sous le plan.
+
+**Déplacer ou échanger** attend une seconde case. **Retirer du plan** conserve
+le contenu en réserve. Avant de réduire le plan, déplacez ou retirez les cases
+signalées. Pour publier, replacez le personnage et chaque zone, ou supprimez
+les zones en réserve après avoir corrigé les liens indiqués. Une zone peut
+rester vide d’objets.
+
+Modifier la disposition d’une enquête classique la convertit au nouveau
+format. Dupliquez une enquête prête avant de modifier son plan pour conserver
+l’original. Seul un enregistrement manuel la remet en brouillon.
 
 Dans l’atelier, ouvrez **Bien commencer** pour passer de la vérité de l’histoire
 aux indices, aux révélations et au test. Renseignez les sections, puis utilisez
 **Enregistrer**, **Vérifier l'enquête** et **Prévisualiser la partie**.
-Une enquête complète peut être marquée **prête** ; elle apparaît alors dans la
-sélection du jeu de ce serveur. Cela ne crée pas encore un lien de partage
+Une enquête complète peut être marquée **prête**. Le catalogue joueur et
+l’aperçu restent réservés aux grilles classiques jusqu’au lot 4. Cela ne crée pas encore un lien de partage
 web privé. Hélène est en lecture seule, mais duplicable.
 Les portraits et les illustrations sont facultatifs : sans image, le jeu affiche
 le visage ASCII et la description de la zone.
 
-Dans **Pièce**, choisissez une zone puis **Ajouter des éléments avec l’IA**.
+Dans **Plan de l’enquête**, choisissez une zone puis **Ajouter des éléments avec l’IA**.
 Indiquez de 1 à 8 objets et, si besoin, une instruction particulière. Anthropic
 utilise le titre, l'introduction, le nom du personnage et le contexte de cette
 zone pour proposer des objets avec leur description, deux détails d’ambiance anodins

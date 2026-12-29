@@ -1,3 +1,4 @@
+import { interlocuteur } from "./state.js";
 import { bouton, champ, element, groupe, titre, zoneAide } from "./ui.js";
 
 export function rendreHooks(enquete) {
@@ -10,15 +11,16 @@ export function rendreHooks(enquete) {
     bloc.append(champ(`Fait privé : ${id}`, ["faitsHistoire", id, "texte"], fait.texte, { multiligne: true }),
       bouton(`Supprimer ${id}`, "supprimer-fait", { cle: id }));
   }
-  const scenes = [...Object.entries(enquete.zones).map(([id, zone]) => [`zone:${id}`, zone.nom || id]),
-    [`personnage:${enquete.personnage.id}`, enquete.personnage.nom || "Personnage"]];
+  const personnage = interlocuteur(enquete);
+  const scenes = [...Object.entries(enquete.zones).map(([id, zone]) => [`zone:${id}`, zone.nom || id])];
+  if (personnage.fiche) scenes.push([`personnage:${personnage.id}`, personnage.fiche.nom || "Personnage"]);
   for (const [id, nom] of scenes) {
     for (const role of id.startsWith("personnage:") ? ["exploration", "personnage"] : ["exploration"]) {
       bloc.append(champ(`Contexte initial — ${nom} (${role})`, ["contextesScenes", id, role],
         enquete.contextesScenes?.[id]?.[role] ?? [], { liste: true, aide: "Identifiants des faits, un par ligne." }));
     }
   }
-  bloc.append(bouton("+ Ajouter un hook", "ajouter-hook"));
+  if (scenes.length) bloc.append(bouton("+ Ajouter un hook", "ajouter-hook"));
   (enquete.hooksHistoire ?? []).forEach((hook, index) => {
     const carte = element("div", "", "carte"), path = ["hooksHistoire", index];
     carte.append(groupe(

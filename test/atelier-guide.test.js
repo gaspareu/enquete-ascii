@@ -125,3 +125,38 @@ test("une écriture en cours termine avant le prochain envoi automatique", async
   expect(envois[1].headers["X-Editor-Revision"]).toBe("v3");
   expect(JSON.parse(envois[1].body).titre).toBe("Second");
 });
+
+test("modifier le plan d’une enquête prête exige toujours un enregistrement explicite", async () => {
+  const envois = await ouvrir("prete");
+  onglet("piece");
+  saisir(document.querySelector("#plan-colonnes"), "4");
+  choix("plan-taille").click();
+  await attendre();
+  expect(envois).toHaveLength(0);
+  choix("enregistrer").click();
+  await attendre();
+  expect(JSON.parse(envois[0].body)).toMatchObject({ schemaVersion: 2, statut: "brouillon", plan: { colonnes: 4 } });
+});
+
+test("glisse un décor, navigue par flèches et met le nom à jour sans perdre le focus", async () => {
+  const envois = await ouvrir();
+  onglet("piece");
+  saisir(document.querySelector("#plan-colonnes"), "4");
+  choix("plan-taille").click();
+  const cible = document.querySelector('[data-x="3"][data-y="2"]');
+  const transfert = { setData: vi.fn() };
+  const geste = (noeud, type) => noeud.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { dataTransfer: transfert }));
+  geste(choix("plan-zone"), "dragstart");
+  geste(cible, "dragover");
+  geste(cible, "drop");
+  const nom = document.querySelector("#champ-zones-zone-nom");
+  nom.focus();
+  saisir(nom, "Comptoir");
+  const active = document.querySelector('.plan [aria-pressed="true"]');
+  expect(active.textContent).toContain("Comptoir");
+  expect(document.activeElement).toBe(nom);
+  active.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+  expect(document.activeElement.dataset.y).toBe("1");
+  await attendre();
+  expect(JSON.parse(envois[0].body).zones.zone.nom).toBe("Comptoir");
+});

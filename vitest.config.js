@@ -17,6 +17,8 @@ export default defineConfig({
       include: [
         "server/**/*.js",
         "editeur/state.js",
+        "editeur/contrat-plan.js",
+        "editeur/plan.js",
         "editeur/graph.js",
         "editeur/actions-agents.js",
         "public/state.js",

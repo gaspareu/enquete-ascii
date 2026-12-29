@@ -99,12 +99,13 @@ export function rendreTester(enquete, resultats, sale, revision, origineJeu) {
   const actions = element("div", "", "actions");
   const verifier = bouton("Vérifier l’enquête", "valider");
   const apercu = bouton("Prévisualiser la partie", "apercu");
-  apercu.disabled = sale || !revision || !resultats || resultats.erreurs?.length > 0;
+  apercu.disabled = enquete.schemaVersion === 2 || sale || !revision || !resultats || resultats.erreurs?.length > 0;
   const activer = bouton("Marquer prête", "activer");
   activer.disabled = sale || !revision || !resultats || resultats.erreurs?.length > 0;
   actions.append(verifier, apercu, activer);
   principal.append(actions);
-  if (!sale && enquete.statut === "prete" && origineJeu) {
+  if (enquete.schemaVersion === 2) principal.append(zoneAide("L’aperçu des plans personnalisés sera disponible avec le nouveau rendu du jeu."));
+  if (enquete.schemaVersion !== 2 && !sale && enquete.statut === "prete" && origineJeu) {
     const lien = element("a", "Ouvrir la partie sur cet ordinateur");
     lien.href = origineJeu + "/jouer/" + encodeURIComponent(enquete.id);
     lien.target = "_blank";

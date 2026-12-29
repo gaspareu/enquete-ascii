@@ -130,10 +130,14 @@ qu'une valeur arbitraire. Gouttières de la grille de jeu : `--esp-md`.
   et description textuels. Elle ne montre que les enquêtes prêtes ; son rendu
   utilise les mêmes tokens que le jeu.
 - **Atelier local** : formulaires en panneaux et cartes, navigation par onglets
-  accessibles au clavier, plan 3 × 3, graphe des faits et liste équivalente.
+  accessibles au clavier, plan personnalisable, graphe des faits et liste équivalente.
+  Le plan auteur affiche les cases libres en pointillés avec un signe `+`.
+  La sélection utilise `aria-pressed` et `--c-vert`. Une réduction impossible
+  signale les cases concernées avec `aria-invalid` et `--c-erreur`. La grille
+  défile dans son panneau et conserve des cibles de 4rem au minimum.
   Les diagnostics pointent vers leur champ. Sous `48rem`, les colonnes deviennent
   une seule colonne et les onglets restent défilables.
-  Le point de départ propose un modèle court ou un brouillon vide. Le guide
+  Le point de départ propose un modèle court, une grille classique ou un plan vide. Le guide
   « Bien commencer » utilise un `details` natif, une liste ordonnée et des boutons
   vers les onglets ; le focus rejoint l’onglet choisi. Son état ouvert est
   conservé pendant la navigation. Couleurs et espacements réutilisent les tokens

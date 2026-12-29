@@ -131,11 +131,11 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     return enquete;
   }
 
-  // Atelier, aperçu et écritures restent sur le contrat historique, y compris
-  // pour les brouillons et les contrôles de révision avant remplacement.
+  // L’atelier travaille toujours sur la source, jamais sur la fiche du moteur.
   async function lireFichier(id) {
     const enquete = await lireSource(id);
-    if (!estFormatHistorique(enquete)) throw erreur(400, "Format incompatible avec la grille historique.");
+    const resultat = validerEnquete(enquete, { complete: false });
+    if (resultat.erreurs.length) throw erreur(400, "Format invalide.", resultat.erreurs);
     return enquete;
   }
 
@@ -150,9 +150,13 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     }
   }
 
+  function portraits(enquete) {
+    return (enquete.personnage ?? Object.values(enquete.personnages ?? {})[0])?.portraits ?? {};
+  }
+
   async function imagesDisponibles(enquete) {
     const chemins = [
-      ...Object.values(enquete.personnage?.portraits ?? {}),
+      ...Object.values(portraits(enquete)),
       ...Object.values(enquete.zones ?? {}).map((zone) => zone?.illustration),
     ];
     const dossier = enquete.id === "helene" ? join(BASE, "public", "images") : join(imagesDir, enquete.id);
@@ -218,8 +222,8 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
       try {
         const { enquete, revision: empreinte } = await lire(id, { inclureBrouillons });
         // Le catalogue ouvre le rendu 3 × 3, jusqu’au lot 4.
-        if (!estFormatHistorique(enquete)) continue;
-        items.push({ id, titre: enquete.titre, intro: enquete.intro, statut: enquete.statut, revision: empreinte });
+        if (!inclureBrouillons && !estFormatHistorique(enquete)) continue;
+        items.push({ id, ...(inclureBrouillons && { schemaVersion: enquete.schemaVersion }), titre: enquete.titre, intro: enquete.intro, statut: enquete.statut, revision: empreinte });
       } catch (cause) { if (![400, 404, 413].includes(cause.status)) throw cause; }
     }
     return items;
@@ -246,10 +250,11 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
         }
         return copies.get(chemin);
       };
-      for (const humeur of Object.keys(enquete.personnage?.portraits ?? {})) {
-        enquete.personnage.portraits[humeur] = await copier(enquete.personnage.portraits[humeur]);
+      const images = portraits(enquete);
+      for (const humeur of Object.keys(images)) {
+        images[humeur] = await copier(images[humeur]);
       }
-      for (const zone of Object.values(enquete.zones ?? {})) zone.illustration = await copier(zone.illustration);
+      for (const zone of Object.values(enquete.zones ?? {})) if (zone.illustration) zone.illustration = await copier(zone.illustration);
     } catch (cause) {
       await rm(destination, { recursive: true, force: true });
       throw cause;
@@ -258,7 +263,7 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
 
   async function creer({ id, sourceId, modele } = {}) {
     verifierId(id);
-    if (modele !== undefined && (modele !== "initiation" || sourceId !== undefined)) {
+    if (modele !== undefined && (!["initiation", "plan"].includes(modele) || sourceId !== undefined)) {
       throw erreur(400, "Choisissez un modèle connu ou une enquête à dupliquer.");
     }
     if (id === "helene") throw erreur(409, "Hélène est un exemple en lecture seule.");
@@ -272,10 +277,17 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
     let imagesCrees = false;
     try {
       const base = brouillonVide(id);
+      if (modele === "plan") {
+        delete base.personnage;
+        base.zones = {};
+        base.personnages = {};
+        base.schemaVersion = 2;
+        base.plan = { colonnes: 4, lignes: 6, placements: [] };
+      }
       const enquete = source ? { ...structuredClone(source), id, statut: "brouillon" }
         : modele === "initiation" ? appliquerModeleInitiation(base) : base;
       if (source) {
-        enquete.personnage = { id: "laurent", ...(enquete.personnage ?? {}) };
+        if (estFormatHistorique(enquete)) enquete.personnage = { id: "laurent", ...enquete.personnage };
         await dupliquerImages(sourceId, id, enquete);
         imagesCrees = true;
       }
@@ -314,8 +326,8 @@ export function creerDepotEnquetes({ racine = RACINE_DEFAUT, imagesDir = IMAGES_
   async function enregistrer(id, enquete, attendue) {
     verifierId(id);
     if (id === "helene") throw erreur(403, "Hélène est en lecture seule.");
-    await lireRevision(id, attendue);
-    if (!enquete || typeof enquete !== "object" || Array.isArray(enquete) || enquete.id !== id || enquete.schemaVersion !== VERSION_SCHEMA) {
+    const actuelle = await lireRevision(id, attendue);
+    if (!enquete || typeof enquete !== "object" || Array.isArray(enquete) || enquete.id !== id || enquete.schemaVersion < actuelle.schemaVersion) {
       throw erreur(400, "Métadonnées d'enquête invalides.");
     }
     verifierJson(enquete);

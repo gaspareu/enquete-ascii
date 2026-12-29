@@ -76,7 +76,7 @@ export function creerApplication({
 
   async function scenarioJouable(id) {
     const { enquete, revision } = await depot.lire(id, { inclureBrouillons: mode === "editeur" });
-    if (mode === "editeur" && (await depot.verifier(id)).erreurs.length > 0) return null;
+    if (mode === "editeur" && (!estFormatHistorique(enquete) || (await depot.verifier(id)).erreurs.length > 0)) return null;
     return { enquete, revision };
   }
 

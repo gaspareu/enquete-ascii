@@ -29,7 +29,7 @@ export function creerActionsAtelier({ application, etat, LECTURE_SEULE, actionAs
         application.querySelector(`[data-tab="${etat.onglet}"]`)?.focus();
         return;
       }
-      if (action === "choisir-zone") { etat.direction = cible.dataset.cle; rendre(); return; }
+      if (action.startsWith("plan-")) return;
       if (action === "ouvrir-generation") {
         if (etat.enquete?.id === LECTURE_SEULE) return;
         etat.generation = { ouverte: true, direction: etat.direction, nombre: "3", instruction: "", enCours: false };
